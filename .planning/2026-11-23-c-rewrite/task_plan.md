@@ -4,10 +4,10 @@
 A backend-agnostic pytest suite (logic + UI) passing against the Python 3.11 program, and a C rewrite in the -C repo (CMake, cairo, Tcl/Tk GUI) that passes the identical suite and runs faster.
 
 ## Next Step
-Phase 5: C GUI on the Tcl/Tk C API (executable build/stylize with --test-driver), then the UI tests.
+Phase 6: copy tests/ (+ pytest.ini, logo.png, img_input/ etc. the GUI needs) into the C repo, then performance comparison and READMEs.
 
 ## Current Phase
-Phase 5
+Phase 6
 
 ## Phases
 
@@ -46,9 +46,10 @@ Phase 5
 - **Status:** complete
 
 ### Phase 5: C rewrite - GUI
-- [ ] Tcl/Tk GUI mirroring tkinter frames/windows
-- [ ] Test REPL mode + C UI driver; UI tests green
-- **Status:** pending
+- [x] Tcl/Tk GUI mirroring tkinter frames/windows (src/gui/, build/stylize)
+- [x] Test REPL mode + C UI driver; UI tests green (stable over repeated runs)
+- [x] Whole suite on C and Python; docs updated
+- **Status:** complete
 
 ### Phase 6: Verification & Delivery
 - [ ] Full suite green on both backends; identical tests/ dirs
@@ -77,7 +78,10 @@ Phase 5
 | TE-12 accepts any colour tied for the top count (user, 2026-11-24) | Tie winner = first corner in Qhull's arbitrary order |
 | RE-10 transparency band replaced by RE-13 per-shape check: one region, 40 seeds, corners + area (user) | Single-seed band failed on a correct C build by chance |
 | C core = shared lib libstylize with flat st_* API; ctypes backend | Same tests, no C test harness needed |
+| C GUI = executable build/stylize (CMake target stylize_gui) linking libstylize + tcl-tk@8; widgets via Tk commands from C | Same Tk as tkinter -> identical widgets/dialogs for driver.tcl |
+| C reset rebuilds the window in the same interpreter (Python makes a new Tk) | Keeps the test-driver stdin handler; same visible result |
 
 ## Errors Encountered
 | Error | Attempt | Resolution |
 |-------|---------|------------|
+| C GUI test mode hung now and then (no reply within 300 s) | 1 | nested stdin handler inside a script's `update` blocked in a read; stdin made non-blocking + re-entry guard |

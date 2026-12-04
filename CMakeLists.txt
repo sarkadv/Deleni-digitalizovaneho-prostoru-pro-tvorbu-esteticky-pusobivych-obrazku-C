@@ -10,7 +10,7 @@ endif ()
 # Homebrew keeps jpeg-turbo and libpng outside the default pkg-config path
 if (APPLE)
     foreach (prefix /opt/homebrew /usr/local)
-        foreach (pkg jpeg-turbo libpng cairo)
+        foreach (pkg jpeg-turbo libpng cairo tcl-tk@8)
             if (EXISTS ${prefix}/opt/${pkg}/lib/pkgconfig)
                 list(APPEND CMAKE_PREFIX_PATH ${prefix}/opt/${pkg})
             endif ()
@@ -22,6 +22,8 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(CAIRO REQUIRED IMPORTED_TARGET cairo)
 pkg_check_modules(PNG REQUIRED IMPORTED_TARGET libpng)
 pkg_check_modules(JPEG REQUIRED IMPORTED_TARGET libjpeg)
+# the GUI uses Tcl/Tk 8.6 (the same toolkit as the Python program's tkinter)
+pkg_check_modules(TK REQUIRED IMPORTED_TARGET tk>=8.6 tk<9)
 
 # ---- core library (libstylize) ---------------------------------------------------------------------------
 add_library(stylize SHARED
@@ -47,3 +49,18 @@ target_link_libraries(stylize PRIVATE PkgConfig::CAIRO PkgConfig::PNG PkgConfig:
 target_compile_options(stylize PRIVATE -Wall -Wextra -fvisibility=hidden)
 # exact floating-point semantics (results must match the Python program bit for bit)
 target_compile_options(stylize PRIVATE -ffp-contract=off -fno-fast-math)
+
+# ---- GUI program (build/stylize) --------------------------------------------------------------------------
+add_executable(stylize_gui
+        src/gui/main.c
+        src/gui/gui_util.c
+        src/gui/image_scale.c
+        src/gui/controller.c
+        src/gui/options_frame.c
+        src/gui/generating_frame.c
+        src/gui/result_window.c
+        src/gui/test_driver.c)
+
+set_target_properties(stylize_gui PROPERTIES OUTPUT_NAME stylize)
+target_link_libraries(stylize_gui PRIVATE stylize PkgConfig::TK m)
+target_compile_options(stylize_gui PRIVATE -Wall -Wextra)

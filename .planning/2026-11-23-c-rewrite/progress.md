@@ -88,3 +88,22 @@
 |-------|------------|
 | Laplace not deterministic on C (DI-12) | Delaunay walk used global RNG -> private xorshift |
 | ASan "interceptors not working" via bin/python3.11 | use Python.app/Contents/MacOS/Python with DYLD_INSERT_LIBRARIES |
+
+## Session: 2026-12-04 (Phase 5)
+- C GUI written in src/gui/ (C repo): main.c, gui_util.[ch], controller.[ch], options_frame.[ch], generating_frame.[ch],
+  result_window.[ch], test_driver.[ch], image_scale.[ch] (Pillow-style Lanczos for the result window).
+  CMake target stylize_gui -> build/stylize (links libstylize + Homebrew tcl-tk@8 via pkg-config). Builds without warnings.
+- Design: widgets made by calling Tk commands from C on word lists (no quoting); callbacks = C Tcl commands ::stylize::*;
+  reset rebuilds the window in the same interpreter (Python destroys Tk and makes a new one).
+- First runs: -m ui on C 45 passed (11 s). Lanczos scaler bit-exact vs Pillow (5 sizes, random RGBA). Normal mode starts
+  cleanly; missing logo.png -> "couldn't open logo.png", exit 1. Mutations (no grab, distribution kept, lround scaling) all caught.
+- Full suite Python: 326 passed (4:32). Full suite C: 2 failed (UI-22 back_button, UI-23) by the 300 s reply timeout.
+- Cause (sampled the hung process): a request script runs `update`; inside it the stdin handler was called again by a late
+  "readable" notification and blocked in Tcl_GetsObj on the blocking stdin -> outer request never replied. Intermittent (~1/40 runs).
+- Fix: stdin non-blocking with partial-input buffering + no nested request while one is being evaluated (test_driver.c).
+- After the fix: -m ui on C 25 runs x 45 passed; full suite C 326 passed (16 s). Python full suite 326 passed (4:32, before
+  the docs edit; no Python code changed in Phase 5).
+- Docs (Python repo): tests/docs/README.md (C build incl. Tcl/Tk, build/stylize, timings), HOW_TESTS_WORK.md (new section
+  "The C GUI program": structure, --test-driver protocol, non-blocking stdin, differences reset/errors, Lanczos).
+- Phase 5 complete. Nothing committed.
+- (user) Simplified the "The C GUI program" section of HOW_TESTS_WORK.md to 3 short paragraphs (protocol details left to ui/drivers.py).

@@ -146,3 +146,14 @@ Geometry-library dependent (tolerance): crop_polygon_by_bounds (shapely; vertex 
 - Python draw_gradients crash path (no original vertex in a split part -> None.get_x()) not reachable: 0 of 58,567 regions of
   real photos. C falls back to the base colour there.
 - Stress: all GUI combos on tulen/kvetiny/les (5824x3264) run; les: Laplace-length 9 s, error 1 s, gradients 1.5 s.
+
+## Phase 5 results (2026-12-04)
+- C GUI: src/gui/ (main, controller, options_frame, generating_frame, result_window, test_driver, image_scale, gui_util).
+  Tkinter equivalents: OptionMenu = menubutton (-borderwidth 2 -indicatoron 1 -relief raised -anchor c -highlightthickness 2)
+  + menu -tearoff 0 of command items that set the variable then call the callback (_setit); messagebox = tk_messageBox
+  -icon -type ok -title -message; file dialogs with the same options. Photos: Tk_PhotoPutBlock RGBA, TK_PHOTO_COMPOSITE_SET.
+- Pillow resize(LANCZOS) of RGBA = premultiply (MULDIV255) -> 2 passes with 22-bit fixed-point weights -> unpremultiply
+  (255*c/a for 0<a<255); C port bit-exact on 5 sizes.
+- Test-mode pitfall: Tcl channel handler on blocking stdin + `update` inside a request -> nested handler call from a late
+  readable notification blocks in read (hang ~1 in 40 GUI-suite runs). Non-blocking stdin + re-entry guard fixes it (25x45 runs clean).
+- Results: GUI tests C 45 passed (~11 s); full suite C 326 passed (16 s); full suite Python 326 passed (4:32).
