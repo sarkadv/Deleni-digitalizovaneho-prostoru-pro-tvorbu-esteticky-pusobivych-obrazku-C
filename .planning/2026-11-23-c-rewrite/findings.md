@@ -157,3 +157,9 @@ Geometry-library dependent (tolerance): crop_polygon_by_bounds (shapely; vertex 
 - Test-mode pitfall: Tcl channel handler on blocking stdin + `update` inside a request -> nested handler call from a late
   readable notification blocks in read (hang ~1 in 40 GUI-suite runs). Non-blocking stdin + re-entry guard fixes it (25x45 runs clean).
 - Results: GUI tests C 45 passed (~11 s); full suite C 326 passed (16 s); full suite Python 326 passed (4:32).
+
+## Phase 6 results (2026-12-04)
+- Performance (Apple M4, all 86 GUI combos, C median of 3): C 35-80x faster per whole run. Biggest gains: Mitchell points
+  (~1900x), Delaunay/quadtree tessellation (500-1100x), GRADIENTS (20-270x), RECTANGLE_WITH_OVAL (20-160x).
+  Simple effects (BASIC, GRID_COLORFUL) equal (same cairo). C time on large images dominated by PNG saving (~0.14 s per 2.6 MP).
+- Laplace-length point counts may differ by a few points (1281/1277) - different valid triangulation of cocircular grid points (DI-13).

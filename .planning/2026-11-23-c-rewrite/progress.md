@@ -107,3 +107,39 @@
   "The C GUI program": structure, --test-driver protocol, non-blocking stdin, differences reset/errors, Lanczos).
 - Phase 5 complete. Nothing committed.
 - (user) Simplified the "The C GUI program" section of HOW_TESTS_WORK.md to 3 short paragraphs (protocol details left to ui/drivers.py).
+
+## Session: 2026-12-04 (Phase 6)
+- State at start: user had committed Phase 5 (C repo f0c1623 "GUI"; Python repo c495d4c docs). Both trees clean.
+- User: copy all 14 sample images into the C repo; READMEs in Czech (C README modelled on the Python one).
+- Copied tests/ (rsync, no __pycache__), pytest.ini, logo.png, .gitattributes, img_input/ (14), img_output/, points_output/ into the C repo;
+  .gitignore extended (pycache, .pytest_cache, outputs). diff -r -x __pycache__ tests: identical.
+- Full suite from the C repo with a clean scratch venv (only tests/requirements.txt: pytest 9.2, Pillow 10.4):
+  326 passed (15.8 s). Repo clean after the run; build/stylize starts from the C repo root.
+- Performance scripts in the session scratchpad perf/: bench_py.py (Python steps as gui/controller.py), bench_c.c (st_* calls
+  as src/gui/controller.c, clang -O2 against build/libstylize.dylib, Release). Steps: load, points (per distribution),
+  regions (per tessellation+distribution), render + save (per effect); seed 12345 before each step; 86 GUI combinations.
+  Inputs: tulen 634x408, kvetiny resized 480x340 / 960x680 (scratch JPEG q95), kvetiny 1920x1361, ...
+- C on tulen: all 86 combos 8 s (GRADIENTS render 0.1-0.27 s dominates; points/regions ms).
+- C repo README.md written (Czech, modelled on the Python README): build, deps, run, tests, differences, src/ + src/gui/ tables;
+  perf table placeholder <!-- PERF_TABLE --> to fill. Python README: new sections "Testy" and "Přepis do jazyka C", tests/ row.
+- Python bench on tulen running in background (to estimate Python cost before choosing the full input set).
+- Probe tulen (634x408, 86 combos): Python 287 s (Mitchell points 146 s, Delaunay regions 2-5 s each, GRADIENTS render 61 s
+  of 81 s render), C 7.8 s. Deterministic counts match (Laplace area 1521, quadtree 787 regions).
+- Full measurement started (scratchpad perf/run_all.sh -> perf/results/*.jsonl): C 3 reps (median), Python 1 run, sequential.
+  Inputs: tulen, kvetiny 480/960/1920, audrey (grayscale 1557x1960), pizza 4032x3024 (VORONOI+QUADTREE only; full set ~2 h in Python).
+  perf/summarize.py builds the tables (only measurements both programs made).
+- Measurements finished (results in scratchpad perf/results, tables perf/tables.md, report perf/REPORT.md).
+  Whole run Python / C: kvetiny 480 240 s / 5.7 s (42x), tulen 287 / 8.1 (35x), kvetiny 960 563 / 10.9 (52x),
+  kvetiny 1920 1796 / 22.4 (80x), audrey 1752 / 26.6 (66x), pizza (26 combos) 1363 / 22.2 (61x).
+- C README "Rychlost" section filled (whole-run table + per-step table for kvetiny).
+- Final checks: fresh C build from scratch (scratchpad build-fresh, no warnings); full C suite from the C repo with it:
+  326 passed (16.8 s); full Python suite: 326 passed (4:34). tests/ and pytest.ini identical; output folders clean.
+- Phase 6 complete. Nothing committed.
+
+| Test | Expected | Actual | Status |
+|------|----------|--------|--------|
+| full suite C (from C repo, fresh build, clean venv) | pass | 326 passed (16.8 s) | ok |
+| full suite Python | pass | 326 passed (4:34) | ok |
+| diff -r -x __pycache__ tests | identical | identical | ok |
+- (user) Added PERFORMANCE.md (performance report, English) to the C repo root; linked from README (Rychlost + structure table).
+- (user) Asked to make the Python repo Python-only, then reverted it: C parts stay in the Python repo's tests/; tests/ identical again (diff -r checked).

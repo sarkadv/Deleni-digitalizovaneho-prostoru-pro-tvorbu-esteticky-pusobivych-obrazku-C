@@ -4,10 +4,10 @@
 A backend-agnostic pytest suite (logic + UI) passing against the Python 3.11 program, and a C rewrite in the -C repo (CMake, cairo, Tcl/Tk GUI) that passes the identical suite and runs faster.
 
 ## Next Step
-Phase 6: copy tests/ (+ pytest.ini, logo.png, img_input/ etc. the GUI needs) into the C repo, then performance comparison and READMEs.
+All phases complete. Waiting for the user to review and commit (nothing committed in Phase 6).
 
 ## Current Phase
-Phase 6
+Done (Phase 6 complete)
 
 ## Phases
 
@@ -52,10 +52,10 @@ Phase 6
 - **Status:** complete
 
 ### Phase 6: Verification & Delivery
-- [ ] Full suite green on both backends; identical tests/ dirs
-- [ ] Performance comparison Python vs C
-- [ ] READMEs, report to user
-- **Status:** pending
+- [x] Full suite green on both backends; identical tests/ dirs
+- [x] Performance comparison Python vs C
+- [x] READMEs, report to user
+- **Status:** complete
 
 ## Decisions Made
 | Decision | Rationale |
@@ -80,6 +80,9 @@ Phase 6
 | C core = shared lib libstylize with flat st_* API; ctypes backend | Same tests, no C test harness needed |
 | C GUI = executable build/stylize (CMake target stylize_gui) linking libstylize + tcl-tk@8; widgets via Tk commands from C | Same Tk as tkinter -> identical widgets/dialogs for driver.tcl |
 | C reset rebuilds the window in the same interpreter (Python makes a new Tk) | Keeps the test-driver stdin handler; same visible result |
+| C repo gets all 14 sample images (14 MB) (user, 2026-12-04) | Same samples in both repos; large ones used for performance |
+| READMEs in Czech: Python README update + C README modelled on it (user, 2026-12-04) | Matches existing Czech README |
+| Performance scripts kept in the session scratchpad, outside both repos (user) | Repos contain only program + tests |
 
 ## Errors Encountered
 | Error | Attempt | Resolution |
