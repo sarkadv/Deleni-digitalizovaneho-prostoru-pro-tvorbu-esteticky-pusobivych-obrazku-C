@@ -1,0 +1,90 @@
+# Progress Log
+
+## Session: 2026-11-23
+
+### Current Status
+- **Phase:** 2 complete; Phase 3 not started (Python repo: tests/ + pytest.ini staged, not committed)
+- **Started:** 2026-11-23
+
+### Actions Taken
+- Read all Python sources and thesis chapter 5 (Implementace)
+- Verified toolchain: Homebrew cairo 1.18.6 (shared with pycairo), Tcl/Tk 8.6.18, libpng, libjpeg-turbo, CLion CMake 4.0.2
+- Installed pytest 9.2.0 into the Python .venv
+- Wrote task_plan.md / findings.md; plan reviewed by user and copied to the C repo .planning/
+
+- Phase 2: tests/ in Python repo: backends/{base,python_backend,__init__}.py, conftest.py, helpers.py, pytest.ini (repo root),
+  tools/make_test_images.py (data: blocks, blocks_large, halves, photo.png/.jpg, gradient), tools/make_golden.py (golden/: json + render PNGs)
+- Golden generation is reproducible (2 runs byte-identical). Delaunay colors exact for blocks/blocks_large, not photo (random ties).
+
+- Added tests: test_tessellations, test_rendering, test_distributions, test_pipeline, tests/README.md, tests/requirements.txt
+- Removed --runslow (user): every test always runs.
+- pytest gotcha: path options must be given as --opt=value (otherwise pytest treats the path as a test location)
+
+- Docs: tests/docs/{README,HOW_TESTS_WORK,TEST_SCENARIOS}.md (English). Every test has a scenario ID
+  (EN, CV, CO, GE, FW, IO, DI, TE, RE, PI; UI reserved) as a '# XX-NN' comment above it and in TEST_SCENARIOS.md.
+- Laplace tests tightened (DI-13: count +-5 %, >=85 % overlap; DI-14: all points x >= 47) after measuring
+  a different valid triangulation (count within 1 %, overlap 93-100 %).
+- Full Python suite: 280 passed (~4 min).
+
+### Test Results
+| Test | Expected | Actual | Status |
+|------|----------|--------|--------|
+| unit tests (enums, convolution, color, geometry) python | pass | 58 passed | ok |
+| full logic suite python (no skips, --runslow removed) | pass | 280 passed (4:13) | ok |
+| mutation check (4 seeded bugs in scratch copies) | each caught | all caught (rounding needed a targeted test) | ok |
+
+### Errors
+| Error | Resolution |
+|-------|------------|
+
+
+## Session: 2026-11-24 (Phase 3)
+- tests/ was committed by the user as "Testy" (ee00186); Phase 3 files are new, uncommitted.
+- Added tests/ui/driver.tcl, tests/ui/drivers.py, `ui` fixture in tests/conftest.py, tests/test_ui.py (UI-01..UI-23, 42 runs, ~15 s).
+- Docs: TEST_SCENARIOS.md GUI section, HOW_TESTS_WORK.md GUI section + file table, README.md running notes.
+- Mutation check in scratch copies (--python-root=<copy>): crash in generate, missing Papír item, round() instead of int() in scaling,
+  no centring, reset keeps image, truncation 21, invalid file keeps image, RGB save, no grab, changed label -> all caught
+  (the round() case needed an extra size 1000x649).
+- CAppDriver transport checked with a wish8.6 stand-in server (UTF-8 text, errors, close).
+- Found GUI bug (stale distribution/effect after changing tessellation) - see findings.md; asking user before fixing.
+
+| Test | Expected | Actual | Status |
+|------|----------|--------|--------|
+| tests/test_ui.py python | pass | 42 passed (~15 s) | ok |
+| full suite python | pass | 322 passed (4:30) | ok |
+
+| Error | Resolution |
+|-------|------------|
+| a stray `python3 -` in a shell command waited on stdin (command timed out) | stopped it; run pytest with < /dev/null |
+- User approved the fix: gui/controller.py set_tessellation now sets __distribution and __effect to None before rebuilding the menus.
+  UI-24 test_changing_tessellation_forgets_choices: 3 failed on the old program (git archive HEAD copy), pass after the fix.
+- tests/test_ui.py: 45 passed. Totals now 141 functions / 325 runs. Phase 3 complete.
+
+## Session: 2026-11-24 (Phase 4)
+- C repo: CMakeLists.txt (shared lib `stylize`, pkg-config cairo/libpng/libjpeg, Homebrew prefixes added), include/stylize.h (flat API st_*),
+  src/: common, rng (xoshiro256**), image_io (JPEG+EXIF, PNG), convolution, color_utils, geometry_utils, polygon_ops (overlay engine:
+  crop + split), delaunay (incremental Bowyer-Watson, ghost triangles, __int128 predicates, Hilbert order; Voronoi dual),
+  enums, image_drawer, region, visualizer, distributions, tessellations, file_writer, stylize_api.
+- Build: `cmake -S . -B build && cmake --build build` (CLion cmake) -> build/libstylize.dylib, no warnings.
+- Next: tests/backends/c_backend.py in the Python repo, then run the logic tests with --backend=c.
+- c_backend.py written (tests/backends/), logic suite on C: 278 passed, 2 failed (TE-12 blocks tie, RE-10 seed band); 4.8 s.
+- Sanitizer build clean; stress on all sample sizes OK (see findings).
+- Asked user about TE-12 / RE-10; user asked for more explanation (TE-12) and whether RE-10's check is needed. Waiting.
+- Still to do in Phase 4: docs (HOW_TESTS_WORK.md, README.md C-backend parts), C repo .gitignore.
+- User decisions: TE-12 accept tied colours; RE-10 option 2. Implemented: TE-12 uses triangle_pixel_counts (ties -> any top colour),
+  RE-10 keeps seed + colour checks, new RE-13 test_multiple_shapes_sizes (100x80 region, 40 seeds, corner pixels + covered area).
+  Mutation (triangle drawn as rectangle) caught by RE-13 only after adding the corner check.
+- Docs: TEST_SCENARIOS.md (TE-12, RE-10, RE-13, totals 142/326), HOW_TESTS_WORK.md (new "The C backend" section), README.md
+  (C build, -m "not ui"). C repo .gitignore.
+- Final: logic suite C 281 passed in 4.7 s; Python 281 passed in 4:15. Phase 4 complete. Nothing committed.
+
+| Test | Expected | Actual | Status |
+|------|----------|--------|--------|
+| logic suite C (-m "not ui") | pass | 281 passed (4.7 s) | ok |
+| logic suite Python (-m "not ui") | pass | 281 passed (4:15) | ok |
+| logic suite C under ASan+UBSan | no reports | clean | ok |
+
+| Error | Resolution |
+|-------|------------|
+| Laplace not deterministic on C (DI-12) | Delaunay walk used global RNG -> private xorshift |
+| ASan "interceptors not working" via bin/python3.11 | use Python.app/Contents/MacOS/Python with DYLD_INSERT_LIBRARIES |
