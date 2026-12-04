@@ -216,7 +216,9 @@ static int load_png(FILE *f, int *width, int *height, uint8_t **out) {
         png_set_strip_16(png);
     if (color_type == PNG_COLOR_TYPE_GRAY || color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
         png_set_gray_to_rgb(png);
-    if (color_type & PNG_COLOR_MASK_ALPHA)
+    /* palette expansion also turns a tRNS chunk into an alpha channel, so drop that too */
+    if ((color_type & PNG_COLOR_MASK_ALPHA) ||
+        (color_type == PNG_COLOR_TYPE_PALETTE && png_get_valid(png, info, PNG_INFO_tRNS)))
         png_set_strip_alpha(png);
     png_set_interlace_handling(png);
     png_read_update_info(png, info);
