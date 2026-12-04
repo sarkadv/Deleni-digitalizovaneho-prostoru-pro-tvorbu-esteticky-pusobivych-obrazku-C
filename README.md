@@ -114,6 +114,13 @@ Podrobnosti jsou v `tests/docs/` (anglicky): [README.md](tests/docs/README.md) (
 Složka `tests/` se do tohoto repozitáře kopíruje z repozitáře programu v Pythonu a musí zůstat totožná
 (`diff -r -x __pycache__ <python>/tests tests`).
 
+### Kontrola paměti (Valgrind)
+
+Celá sada testů (326 testů, knihovna i grafické rozhraní) proběhla pod nástrojem Valgrind bez chyb: v kódu
+programu nenašel žádné úniky paměti ani chybné přístupy do paměti (čtení/zápis mimo alokovanou paměť,
+neinicializované hodnoty, chybné uvolnění). Valgrind hlásí jen úniky uvnitř knihoven fontconfig, Tcl/Tk a
+Pythonu, které program uvolnit nemůže.
+
 ## Rozdíly oproti programu v Pythonu
 
 - **Náhodná čísla.** Program má jeden vlastní generátor náhodných čísel (xoshiro256**). Stejný seed dává
@@ -154,6 +161,7 @@ Podrobné výsledky jsou v [PERFORMANCE.md](PERFORMANCE.md).
 | `src/`                      | Knihovna `libstylize`: logika programu                                   |
 | `src/gui/`                  | Grafické uživatelské rozhraní (Tcl/Tk 8.6), program `stylize`            |
 | `tests/`, `pytest.ini`      | Testy (totožné s repozitářem programu v Pythonu)                         |
+| `valgrind/`                 | Spuštění testů pod nástrojem Valgrind v kontejneru s Linuxem             |
 | `PERFORMANCE.md`            | Srovnání rychlosti s programem v Pythonu                                 |
 | `logo.png`                  | Logo zobrazené v okně programu                                           |
 | `img_input/`                | Ukázkové vstupní obrázky                                                 |
