@@ -101,25 +101,15 @@ python3.11 -m venv .venv
 .venv/bin/pytest --backend=c --c-lib=$PWD/build/libstylize.dylib --c-app=$PWD/build/stylize
 ```
 
-- Celá sada (326 testů) trvá asi 16 s. Testy grafického rozhraní (`-m ui`) na chvíli otevírají okna
-  programu, potřebují proto běžící grafické prostředí.
-- Cesty zadávejte ve tvaru `--volba=hodnota` (ve tvaru `--volba hodnota` je pytest bere jako umístění
-  testů).
-- Jen testy logiky: `pytest --backend=c --c-lib=<cesta> -m "not ui"`.
-
 Podrobnosti jsou v `tests/docs/` (anglicky): [README.md](tests/docs/README.md) (spouštění),
 [HOW_TESTS_WORK.md](tests/docs/HOW_TESTS_WORK.md) (jak testy fungují),
 [TEST_SCENARIOS.md](tests/docs/TEST_SCENARIOS.md) (všechny testovací scénáře).
 
-Složka `tests/` se do tohoto repozitáře kopíruje z repozitáře programu v Pythonu a musí zůstat totožná
-(`diff -r -x __pycache__ <python>/tests tests`).
-
 ### Kontrola paměti (Valgrind)
 
-Celá sada testů (326 testů, knihovna i grafické rozhraní) proběhla pod nástrojem Valgrind bez chyb: v kódu
-programu nenašel žádné úniky paměti ani chybné přístupy do paměti (čtení/zápis mimo alokovanou paměť,
-neinicializované hodnoty, chybné uvolnění). Valgrind hlásí jen úniky uvnitř knihoven fontconfig, Tcl/Tk a
-Pythonu, které program uvolnit nemůže.
+Celá sada testů proběhla pod nástrojem Valgrind bez chyb: v kódu programu nenašel 
+žádné úniky paměti ani chybné přístupy do paměti. Valgrind hlásí jen úniky uvnitř knihoven 
+fontconfig, Tcl/Tk a Pythonu, které program uvolnit nemůže.
 
 ## Rozdíly oproti programu v Pythonu
 
@@ -130,8 +120,6 @@ Pythonu, které program uvolnit nemůže.
 - **Libovolné volby.** Kde výsledek Pythonu závisí na pořadí, které program nijak neurčuje (pořadí
   trojúhelníků a jejich vrcholů z Qhull, pořadí prvků množiny), volí program v C vlastní pořadí. Projeví se
   to jen při shodě: např. trojúhelník se dvěma stejně častými barvami může dostat tu druhou.
-- **Deterministické části** (konvoluce, barvy, geometrie, kvadrantový strom, načtení JPEG, vykreslení
-  oblastí) dávají stejné výsledky jako Python, ověřené testy proti uloženým referenčním výsledkům.
 - **Návrat z okna s výsledkem** („< Zpět“) postaví okno znovu ve stejném interpretu Tcl; Python vytvoří nové
   Tk. Uživatel vidí v obou případech totéž.
 
@@ -170,36 +158,34 @@ Podrobné výsledky jsou v [PERFORMANCE.md](PERFORMANCE.md).
 
 ### `src/`
 
-U každého souboru je v závorce jeho protějšek v programu v Pythonu.
-
-| Soubor                       | Obsah                                                                            |
-| ---------------------------- | -------------------------------------------------------------------------------- |
-| `stylize_api.c`              | Rozhraní `include/stylize.h`: převod polí na typy knihovny a zpět               |
-| `common.[ch]`                | Společné typy: body, barvy, obrázky, dynamická pole                              |
-| `rng.[ch]`                   | Generátor náhodných čísel (`random`, `numpy.random`)                             |
-| `enums.[ch]`                 | Teselace, rozložení bodů a efekty s popisky v GUI (`enums/`)                     |
-| `image_io.[ch]`              | Načtení JPEG/PNG s orientací z EXIF, uložení PNG (Pillow)                        |
-| `distributions.[ch]`         | Rozložení bodů (`point_generator.py`, `distributions/`)                          |
-| `tessellations.[ch]`         | Voroného diagram, Delaunayho triangulace, kvadrantový strom (`tessellation_generator.py`, `tessellations/`) |
-| `delaunay.[ch]`              | Delaunayho triangulace a Voroného diagram s přesnými predikáty (SciPy / Qhull)   |
-| `polygon_ops.[ch]`           | Ořezání a rozdělení mnohoúhelníku (Shapely)                                     |
-| `region.[ch]`                | Oblast teselace a její vykreslení jednotlivými efekty (`geometry/*_region.py`)   |
-| `visualizer.[ch]`            | Vykreslení všech oblastí zvoleným efektem (`visualizer.py`)                      |
-| `image_drawer.[ch]`          | Kreslicí primitiva nad cairo (`util/image_drawer.py`)                            |
-| `color_utils.[ch]`           | Práce s barvami (`util/color_utils.py`)                                          |
-| `geometry_utils.[ch]`        | Geometrické pomocné funkce (`util/geometry_utils.py`, `geometry/point_2d.py`)    |
-| `convolution.[ch]`           | Konvoluce (`util/convolution.py`)                                                |
-| `file_writer.[ch]`           | Zápis vygenerovaných bodů do souboru (`util/file_writer.py`)                     |
+| Soubor                | Obsah                                                        |
+| --------------------- | ------------------------------------------------------------ |
+| `stylize_api.c`       | Rozhraní `include/stylize.h`: převod polí na typy knihovny a zpět |
+| `common.[ch]`         | Společné typy: body, barvy, obrázky, dynamická pole          |
+| `rng.[ch]`            | Generátor náhodných čísel                                    |
+| `enums.[ch]`          | Teselace, rozložení bodů a efekty s popisky v GUI            |
+| `image_io.[ch]`       | Načtení JPEG/PNG s orientací z EXIF, uložení PNG (Pillow)    |
+| `distributions.[ch]`  | Rozložení bodů                                               |
+| `tessellations.[ch]`  | Voroného diagram, Delaunayho triangulace, kvadrantový strom  |
+| `delaunay.[ch]`       | Delaunayho triangulace a Voroného diagram s přesnými predikáty (SciPy / Qhull) |
+| `polygon_ops.[ch]`    | Ořezání a rozdělení mnohoúhelníku (Shapely)                  |
+| `region.[ch]`         | Oblast teselace a její vykreslení jednotlivými efekty        |
+| `visualizer.[ch]`     | Vykreslení všech oblastí zvoleným efektem                    |
+| `image_drawer.[ch]`   | Kreslicí primitiva nad cairo                                 |
+| `color_utils.[ch]`    | Práce s barvami                                              |
+| `geometry_utils.[ch]` | Geometrické pomocné funkce                                   |
+| `convolution.[ch]`    | Konvoluce                                                    |
+| `file_writer.[ch]`    | Zápis vygenerovaných bodů do souboru                         |
 
 ### `src/gui/`
 
-| Soubor                       | Obsah                                                                            |
-| ---------------------------- | -------------------------------------------------------------------------------- |
-| `main.c`                     | Vstupní bod programu (`main.py`); volba `--test-driver` pro testy GUI            |
-| `controller.[ch]`            | Řízení GUI a generování obrázku (`gui/controller.py`)                            |
-| `options_frame.[ch]`         | Rámec s výběrem obrázku a parametrů (`gui/options_frame.py`)                     |
-| `generating_frame.[ch]`      | Rámec s průběhem generování (`gui/generating_frame.py`)                          |
-| `result_window.[ch]`         | Okno s vygenerovaným obrázkem a jeho uložení (`gui/result_window.py`)            |
-| `image_scale.[ch]`           | Zmenšení obrázku pro okno s výsledkem (Pillow `resize` s filtrem LANCZOS)        |
-| `gui_util.[ch]`              | Pomocné funkce pro tvorbu widgetů Tk z C                                         |
-| `test_driver.[ch]`           | Testovací režim: příjem příkazů od testů GUI přes stdin/stdout                   |
+| Soubor                  | Obsah                                                        |
+| ----------------------- | ------------------------------------------------------------ |
+| `main.c`                | Vstupní bod programu; volba `--test-driver` pro testy GUI    |
+| `controller.[ch]`       | Řízení GUI a generování obrázku                              |
+| `options_frame.[ch]`    | Rámec s výběrem obrázku a parametrů                          |
+| `generating_frame.[ch]` | Rámec s průběhem generování                                  |
+| `result_window.[ch]`    | Okno s vygenerovaným obrázkem a jeho uložení                 |
+| `image_scale.[ch]`      | Zmenšení obrázku pro okno s výsledkem (Pillow `resize` s filtrem LANCZOS) |
+| `gui_util.[ch]`         | Pomocné funkce pro tvorbu widgetů Tk z C                     |
+| `test_driver.[ch]`      | Testovací režim: příjem příkazů od testů GUI přes stdin/stdout |
