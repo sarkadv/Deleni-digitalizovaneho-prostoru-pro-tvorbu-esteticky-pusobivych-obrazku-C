@@ -16,3 +16,7 @@ points_output/*
 !points_output/.gitkeep
 img_output/*
 !img_output/.gitkeep
+
+# Local environments and personal settings
+.venv/
+.claude/settings.local.json
