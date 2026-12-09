@@ -66,8 +66,8 @@ State at review time:
 - [x] `++` / `--` inside larger expressions - `src/color_utils.c:45` (`if (++counts[k] > best)`),
   `src/color_utils.c:164` (`buf[k++] = ... ? tmp[b++] : tmp[a++]`), `src/gui/gui_util.c:37` (`++counter`
   inside the `snprintf` call).
-- [x] The `arr[len++] = x` pattern is used throughout the code. Decide whether it is accepted and apply that
-  choice everywhere. - i dont think it should be accepted
+- [x] The `arr[len++] = x` pattern is used throughout the code. Decision (user): not accepted. Replaced
+  everywhere with the assignment and the increment as separate statements.
 
 ## 6. P203 - functions too long
 

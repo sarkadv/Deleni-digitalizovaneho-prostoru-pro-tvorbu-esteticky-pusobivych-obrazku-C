@@ -4,7 +4,7 @@
 A backend-agnostic pytest suite (logic + UI) passing against the Python 3.11 program, and a C rewrite in the -C repo (CMake, cairo, Tcl/Tk GUI) that passes the identical suite and runs faster.
 
 ## Next Step
-All phases complete. Waiting for the user to review and commit (nothing committed in Phase 6).
+None. All phases are complete and committed.
 
 ## Current Phase
 Done (Phase 6 complete)
@@ -65,7 +65,6 @@ Done (Phase 6 complete)
 | C GUI on Tcl/Tk C API | Same toolkit as tkinter -> identical UI, one Tcl-level UI test driver for both |
 | C uses Homebrew cairo (same lib as pycairo) | Pixel-identical rendering for deterministic effects |
 | Tests live in Python repo, copied verbatim to C repo | Each repo self-contained |
-| No git commits unless user asks | Harness rule |
 | Tests never override/monkeypatch program code or constants (user) | Test the code exactly as shipped; internal steps tested only via public functions |
 | UI tests replace Tk dialog commands (tk_getOpenFile/tk_getSaveFile/tk_messageBox) (user) | Only way to automate blocking native dialogs; program code untouched |
 | Tests may seed global RNGs (random/np.random; C: equivalent seed fn) (user) | Same-seed reproducibility checks |
