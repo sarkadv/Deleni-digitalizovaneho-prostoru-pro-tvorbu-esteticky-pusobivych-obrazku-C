@@ -8,8 +8,10 @@
 
 #include <stdint.h>
 
+/* Seeds the generator (random.seed); also drops a pending spare value of rng_normal. */
 void rng_seed(uint64_t seed);
 
+/* Next raw 64-bit output of xoshiro256**. */
 uint64_t rng_next(void);
 
 /* Uniform double in [0, 1) (random.random()). */

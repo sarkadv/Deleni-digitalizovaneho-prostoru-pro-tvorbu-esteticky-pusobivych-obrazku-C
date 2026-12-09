@@ -8,19 +8,38 @@
 #include "rng.h"
 
 void find_rectangle_bounds(const Point *vertices, int n, int *min_x, int *max_x, int *min_y, int *max_y) {
-    int ax = INT_MAX, bx = INT_MIN, ay = INT_MAX, by = INT_MIN;
+    int ax = INT_MAX;
+    int bx = INT_MIN;
+    int ay = INT_MAX;
+    int by = INT_MIN;
     for (int i = 0; i < n; i++) {
-        if (vertices[i].x < ax) ax = vertices[i].x;
-        if (vertices[i].x > bx) bx = vertices[i].x;
-        if (vertices[i].y < ay) ay = vertices[i].y;
-        if (vertices[i].y > by) by = vertices[i].y;
+        if (vertices[i].x < ax)
+            ax = vertices[i].x;
+        if (vertices[i].x > bx)
+            bx = vertices[i].x;
+        if (vertices[i].y < ay)
+            ay = vertices[i].y;
+        if (vertices[i].y > by)
+            by = vertices[i].y;
     }
-    if (n == 0)
-        ax = bx = ay = by = 0;
+    if (n == 0) {
+        ax = 0;
+        bx = 0;
+        ay = 0;
+        by = 0;
+    }
     *min_x = ax;
     *max_x = bx;
     *min_y = ay;
     *max_y = by;
+}
+
+void find_rectangle_size(const Point *vertices, int n, int *min_x, int *min_y, int *nx, int *ny) {
+    int max_x;
+    int max_y;
+    find_rectangle_bounds(vertices, n, min_x, &max_x, min_y, &max_y);
+    *nx = max_x - *min_x;      /* never negative: the bounds have max >= min */
+    *ny = max_y - *min_y;
 }
 
 /* ---- convex hull of integer points --------------------------------------------------------------- */
@@ -30,7 +49,8 @@ static inline int64_t cross(Point o, Point a, Point b) {
 }
 
 static int cmp_points(const void *pa, const void *pb) {
-    const Point *a = pa, *b = pb;
+    const Point *a = pa;
+    const Point *b = pb;
     if (a->x != b->x)
         return a->x < b->x ? -1 : 1;
     if (a->y != b->y)
@@ -40,16 +60,20 @@ static int cmp_points(const void *pa, const void *pb) {
 
 /* Andrew's monotone chain; counter-clockwise hull without collinear points. Returns the hull size. */
 static int convex_hull(const Point *pts, int n, Point *hull) {
-    Point *s = xmalloc(sizeof(Point) * (size_t) (n ? n : 1));
-    memcpy(s, pts, sizeof(Point) * (size_t) n);
+    Point *s = xmalloc(sizeof(Point) * (size_t) n);
+    if (n > 0)
+        memcpy(s, pts, sizeof(Point) * (size_t) n);
     qsort(s, (size_t) n, sizeof(Point), cmp_points);
     int m = 0;
     for (int i = 0; i < n; i++) {             /* remove duplicates */
-        if (m == 0 || !point_eq(s[m - 1], s[i]))
-            s[m++] = s[i];
+        if (m == 0 || !point_eq(s[m - 1], s[i])) {
+            s[m] = s[i];
+            m++;
+        }
     }
     if (m <= 2) {
-        memcpy(hull, s, sizeof(Point) * (size_t) m);
+        if (m > 0)
+            memcpy(hull, s, sizeof(Point) * (size_t) m);
         free(s);
         return m;
     }
@@ -57,12 +81,14 @@ static int convex_hull(const Point *pts, int n, Point *hull) {
     for (int i = 0; i < m; i++) {
         while (k >= 2 && cross(hull[k - 2], hull[k - 1], s[i]) <= 0)
             k--;
-        hull[k++] = s[i];
+        hull[k] = s[i];
+        k++;
     }
     for (int i = m - 2, t = k + 1; i >= 0; i--) {
         while (k >= t && cross(hull[k - 2], hull[k - 1], s[i]) <= 0)
             k--;
-        hull[k++] = s[i];
+        hull[k] = s[i];
+        k++;
     }
     free(s);
     k--;    /* last point equals the first; collinear points give the segment between the extreme points */
@@ -78,7 +104,8 @@ static bool hull_contains(const Point *hull, int k, Point p) {
         return true;
     }
     if (k == 2) {
-        Point a = hull[0], b = hull[1];
+        Point a = hull[0];
+        Point b = hull[1];
         if (cross(a, b, p) != 0)
             return false;
         int64_t dot1 = (int64_t) (p.x - a.x) * (b.x - a.x) + (int64_t) (p.y - a.y) * (b.y - a.y);
@@ -100,11 +127,13 @@ void find_points_in_polygon(const Point *vertices, int n, int limit, const Image
     if (!any_inside)
         return;
 
-    int min_x, max_x, min_y, max_y;
-    find_rectangle_bounds(vertices, n, &min_x, &max_x, &min_y, &max_y);
-    int nx = max_x > min_x ? max_x - min_x : 0, ny = max_y > min_y ? max_y - min_y : 0;
-    int *xi = xmalloc(sizeof(int) * (size_t) (nx ? nx : 1));
-    int *yi = xmalloc(sizeof(int) * (size_t) (ny ? ny : 1));
+    int min_x;
+    int min_y;
+    int nx;
+    int ny;
+    find_rectangle_size(vertices, n, &min_x, &min_y, &nx, &ny);
+    int *xi = xmalloc(sizeof(int) * (size_t) nx);
+    int *yi = xmalloc(sizeof(int) * (size_t) ny);
     for (int i = 0; i < nx; i++)
         xi[i] = i;
     for (int i = 0; i < ny; i++)
@@ -147,7 +176,8 @@ done:
 double polygon_area(const DPoint *v, size_t n) {
     double s = 0;
     for (size_t i = 0; i < n; i++) {
-        DPoint a = v[i], b = v[(i + 1) % n];
+        DPoint a = v[i];
+        DPoint b = v[(i + 1) % n];
         s += a.x * b.y - b.x * a.y;
     }
     return fabs(s) / 2;
@@ -156,7 +186,8 @@ double polygon_area(const DPoint *v, size_t n) {
 double polygon_area_int(const Point *v, size_t n) {
     int64_t s = 0;
     for (size_t i = 0; i < n; i++) {
-        Point a = v[i], b = v[(i + 1) % n];
+        Point a = v[i];
+        Point b = v[(i + 1) % n];
         s += (int64_t) a.x * b.y - (int64_t) b.x * a.y;
     }
     return (double) (s < 0 ? -s : s) / 2;
@@ -167,7 +198,8 @@ bool polygon_contains(const DPoint *v, size_t n, double px, double py) {
         return false;
     bool inside = false;
     for (size_t i = 0; i < n; i++) {
-        DPoint a = v[i], b = v[(i + 1) % n];
+        DPoint a = v[i];
+        DPoint b = v[(i + 1) % n];
         double o = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
         if (o == 0 && px >= fmin(a.x, b.x) && px <= fmax(a.x, b.x) && py >= fmin(a.y, b.y) && py <= fmax(a.y, b.y))
             return false;       /* on the boundary */
@@ -187,14 +219,20 @@ bool polygon_contains(const DPoint *v, size_t n, double px, double py) {
 bool random_point_in_polygon(const DPoint *v, size_t n, const Point *excluded, Point *out) {
     if (n == 0)
         return false;       /* empty polygon */
-    double ax = v[0].x, bx = v[0].x, ay = v[0].y, by = v[0].y;
+    double ax = v[0].x;
+    double bx = v[0].x;
+    double ay = v[0].y;
+    double by = v[0].y;
     for (size_t i = 1; i < n; i++) {
         ax = fmin(ax, v[i].x);
         bx = fmax(bx, v[i].x);
         ay = fmin(ay, v[i].y);
         by = fmax(by, v[i].y);
     }
-    int min_x = py_round(ax), max_x = py_round(bx), min_y = py_round(ay), max_y = py_round(by);
+    int min_x = py_round(ax);
+    int max_x = py_round(bx);
+    int min_y = py_round(ay);
+    int max_y = py_round(by);
 
     for (int attempt = 0; attempt < RANDOM_POINT_ATTEMPTS; attempt++) {
         int x = rng_randint(min_x, max_x);
@@ -231,7 +269,8 @@ Point find_polygon_centroid(const Point *v, int n) {
     Point c = {-1, -1};
     if (n == 0)
         return c;
-    int64_t sx = 0, sy = 0;
+    int64_t sx = 0;
+    int64_t sy = 0;
     for (int i = 0; i < n; i++) {
         sx += v[i].x;
         sy += v[i].y;
@@ -255,7 +294,8 @@ int find_polygon_longest_side(const Point *v, int n) {
 }
 
 double euclidean_distance(Point a, Point b) {
-    int64_t dx = (int64_t) a.x - b.x, dy = (int64_t) a.y - b.y;
+    int64_t dx = (int64_t) a.x - b.x;
+    int64_t dy = (int64_t) a.y - b.y;
     return sqrt((double) (dx * dx + dy * dy));
 }
 
@@ -276,12 +316,19 @@ void remove_similar_points(const Point *pts, size_t n, int min_distance, PointVe
         return;
     }
 
-    int ax = pts[0].x, bx = pts[0].x, ay = pts[0].y, by = pts[0].y;
+    int ax = pts[0].x;
+    int bx = pts[0].x;
+    int ay = pts[0].y;
+    int by = pts[0].y;
     for (size_t i = 1; i < n; i++) {
-        if (pts[i].x < ax) ax = pts[i].x;
-        if (pts[i].x > bx) bx = pts[i].x;
-        if (pts[i].y < ay) ay = pts[i].y;
-        if (pts[i].y > by) by = pts[i].y;
+        if (pts[i].x < ax)
+            ax = pts[i].x;
+        if (pts[i].x > bx)
+            bx = pts[i].x;
+        if (pts[i].y < ay)
+            ay = pts[i].y;
+        if (pts[i].y > by)
+            by = pts[i].y;
     }
     /* uniform grid: cells at least min_distance wide, about one point per cell */
     double area = ((double) bx - ax + 1) * ((double) by - ay + 1);
@@ -290,7 +337,8 @@ void remove_similar_points(const Point *pts, size_t n, int min_distance, PointVe
         cell = min_distance;
     if (cell < 1)
         cell = 1;
-    int64_t gx = ((int64_t) bx - ax) / cell + 1, gy = ((int64_t) by - ay) / cell + 1;
+    int64_t gx = ((int64_t) bx - ax) / cell + 1;
+    int64_t gy = ((int64_t) by - ay) / cell + 1;
     int *head = xmalloc(sizeof(int) * (size_t) (gx * gy));
     for (int64_t i = 0; i < gx * gy; i++)
         head[i] = -1;
@@ -306,7 +354,8 @@ void remove_similar_points(const Point *pts, size_t n, int min_distance, PointVe
         if (visited[i])
             continue;
         pv_push(out, pts[i]);
-        int64_t cx = ((int64_t) pts[i].x - ax) / cell, cy = ((int64_t) pts[i].y - ay) / cell;
+        int64_t cx = ((int64_t) pts[i].x - ax) / cell;
+        int64_t cy = ((int64_t) pts[i].y - ay) / cell;
         for (int64_t yy = cy - 1; yy <= cy + 1; yy++) {
             if (yy < 0 || yy >= gy)
                 continue;
@@ -314,7 +363,8 @@ void remove_similar_points(const Point *pts, size_t n, int min_distance, PointVe
                 if (xx < 0 || xx >= gx)
                     continue;
                 for (int j = head[yy * gx + xx]; j >= 0; j = next[j]) {
-                    int64_t dx = (int64_t) pts[j].x - pts[i].x, dy = (int64_t) pts[j].y - pts[i].y;
+                    int64_t dx = (int64_t) pts[j].x - pts[i].x;
+                    int64_t dy = (int64_t) pts[j].y - pts[i].y;
                     if (dx * dx + dy * dy <= r2)
                         visited[j] = 1;
                 }

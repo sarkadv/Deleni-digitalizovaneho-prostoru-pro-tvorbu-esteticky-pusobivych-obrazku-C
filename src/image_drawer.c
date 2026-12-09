@@ -6,6 +6,10 @@
 #include "convolution.h"
 #include "rng.h"
 
+/* range of the random darkness of one paper particle (image_drawer.py: random.uniform(0.05, 0.1)) */
+#define MIN_NOISE_INTENSITY 0.05
+#define MAX_NOISE_INTENSITY 0.1
+
 void draw_polygon(cairo_t *cr, const Point *v, int n, Color color, Color border_color, double border_width) {
     if (n < 3)
         return;     /* not a polygon */
@@ -29,7 +33,7 @@ void draw_oval(cairo_t *cr, Point center, double radius_x, double radius_y, Colo
     cairo_save(cr);
     cairo_translate(cr, center.x, center.y);
     cairo_scale(cr, 1, radius_y / radius_x);
-    cairo_arc(cr, 0, 0, radius_x, 0, 2 * M_PI);
+    cairo_arc(cr, 0, 0, radius_x, 0, 2 * PI);
     cairo_restore(cr);
 
     cairo_set_source_rgb(cr, color.r, color.g, color.b);
@@ -63,7 +67,8 @@ void draw_paper_texture(cairo_t *cr, int width, int height) {
     int size = (int) (log((double) width * height) / log(100.0));
     if (size < 1)
         size = 1;
-    int particles_x = width / size, particles_y = height / size;
+    int particles_x = width / size;
+    int particles_y = height / size;
     if (particles_x == 0 || particles_y == 0)
         return;     /* the image is narrower than one particle */
 
@@ -73,7 +78,7 @@ void draw_paper_texture(cairo_t *cr, int width, int height) {
     double *blurred = xmalloc(n * sizeof(double));
     /* random intensity of every particle, row by row */
     for (size_t k = 0; k < n; k++)
-        noise[k] = rng_uniform(0.05, 0.1);
+        noise[k] = rng_uniform(MIN_NOISE_INTENSITY, MAX_NOISE_INTENSITY);
     /* Gaussian blur of the intensity */
     create_convolution_padding(noise, particles_y, particles_x, padded);
     convolute(padded, particles_y + 2, particles_x + 2, GAUSSIAN_CONVOLUTION_MATRIX, blurred);

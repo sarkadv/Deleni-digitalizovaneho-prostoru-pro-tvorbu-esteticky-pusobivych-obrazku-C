@@ -6,8 +6,10 @@
 
 #include "common.h"
 
+/* Colour from channels 0-255 (each divided by 255). */
 Color color_int_to_float(int r, int g, int b);
 
+/* 1 - each channel. */
 Color find_complementary_color(Color c);
 
 /* Colour of the pixel, (0, 0, 0) outside the image. */
@@ -24,10 +26,15 @@ Color find_points_average_color(const Image *image, const Point *points, size_t 
  * is none) to `out`, which must hold max(count, 1) colours. Returns the number of colours written. */
 int find_points_most_common_colors(const Image *image, const Point *points, size_t n, int count, Color *out);
 
+/* Average colour of the pixels of the rectangle given by n >= 1 vertices (x in [min_x, max_x),
+ * y in [min_y, max_y)); the colour of vertices[0] if the rectangle has no pixels. */
 Color get_rectangle_average_color(const Point *vertices, int n, const Image *image);
 
+/* Sum of the sample standard deviations of the three channels of the rectangle's pixels around `average`;
+ * 0 for at most one pixel. */
 double get_rectangle_color_standard_deviation(const Point *vertices, int n, const Image *image, Color average);
 
+/* Sum of the absolute differences of the three channels. */
 double get_colors_difference(Color a, Color b);
 
 /* (points closer to color2 + 1) / (points closer to color1 + 1); ties count for color2. */

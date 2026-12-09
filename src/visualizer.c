@@ -8,9 +8,14 @@
 
 #define BORDER_DIVISOR 500    /* border width = image width / BORDER_DIVISOR */
 
-void create_image(const Image *image, const RegionVec *regions, EffectType effect, uint8_t *rgba) {
-    int w = image->width, h = image->height;
+bool create_image(const Image *image, const RegionVec *regions, EffectType effect, uint8_t *rgba) {
+    int w = image->width;
+    int h = image->height;
     cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(surface);
+        return false;
+    }
     cairo_t *cr = cairo_create(surface);
 
     switch (effect) {
@@ -69,4 +74,5 @@ void create_image(const Image *image, const RegionVec *regions, EffectType effec
         }
     }
     cairo_surface_destroy(surface);
+    return true;
 }

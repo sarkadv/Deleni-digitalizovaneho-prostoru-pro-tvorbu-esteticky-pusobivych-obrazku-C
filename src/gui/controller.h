@@ -45,13 +45,29 @@ int controller_init(Controller *c, Tcl_Interp *interp);
 /* Releases the pictures (the widgets are destroyed with the interpreter). */
 void controller_free(Controller *c);
 
-/* Python Controller methods */
+/* The Python Controller methods. Functions returning int return TCL_OK, or TCL_ERROR with the message in the
+ * interpreter's result. */
+
+/* Loads the picture at filepath (UTF-8) and shows its name; an invalid picture shows an error dialog and
+ * drops the chosen picture. */
 int controller_set_image_file(Controller *c, const char *filepath);
+
+/* Remembers whether the generated points are written to a file (any non-zero value = yes). */
 void controller_set_points_output(Controller *c, int points_output);
+
+/* Chooses the tessellation by its GUI label and shows the matching distribution and effect menus;
+ * the earlier distribution and effect are dropped. */
 int controller_set_tessellation(Controller *c, const char *tessellation_label);
+
+/* Remembers the chosen DistributionType / EffectType index (-1 = none). */
 void controller_set_distribution(Controller *c, int distribution);
 void controller_set_effect(Controller *c, int effect);
+
+/* Checks the choices (error dialog if one is missing), then generates the points, the regions and the
+ * picture, showing the progress in the generating frame. */
 int controller_generate(Controller *c);
+
+/* Destroys the window's widgets and images and builds a fresh main window with nothing chosen. */
 int controller_reset(Controller *c);
 
 #endif

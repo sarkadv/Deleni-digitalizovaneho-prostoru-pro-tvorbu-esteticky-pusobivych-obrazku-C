@@ -58,15 +58,18 @@ static int exif_orientation(const uint8_t *data, size_t len) {
 
 /* ImageOps.exif_transpose for an RGB buffer. Returns a new buffer (or the same one for orientation 1). */
 static uint8_t *apply_orientation(uint8_t *src, int *width, int *height, int orientation) {
-    int w = *width, h = *height;
+    int w = *width;
+    int h = *height;
     if (orientation < 2 || orientation > 8)
         return src;
     int swap = orientation >= 5;
-    int ow = swap ? h : w, oh = swap ? w : h;
+    int ow = swap ? h : w;
+    int oh = swap ? w : h;
     uint8_t *dst = xmalloc((size_t) w * h * 3);
     for (int y = 0; y < oh; y++) {
         for (int x = 0; x < ow; x++) {
-            int sx, sy;
+            int sx;
+            int sy;
             switch (orientation) {
                 case 2: sx = w - 1 - x; sy = y; break;              /* FLIP_LEFT_RIGHT */
                 case 3: sx = w - 1 - x; sy = h - 1 - y; break;      /* ROTATE_180 */
@@ -140,7 +143,9 @@ static int load_jpeg(FILE *f, int *width, int *height, uint8_t **out) {
     }
 
     jpeg_start_decompress(&cinfo);
-    int w = (int) cinfo.output_width, h = (int) cinfo.output_height, nc = cinfo.output_components;
+    int w = (int) cinfo.output_width;
+    int h = (int) cinfo.output_height;
+    int nc = cinfo.output_components;
     pixels = xmalloc((size_t) w * h * 3);
     row = xmalloc((size_t) w * nc);
     while (cinfo.output_scanline < cinfo.output_height) {
@@ -150,19 +155,23 @@ static int load_jpeg(FILE *f, int *width, int *height, uint8_t **out) {
         uint8_t *dst = pixels + (size_t) y * w * 3;
         for (int x = 0; x < w; x++) {
             if (nc == 1) {
-                dst[3 * x] = dst[3 * x + 1] = dst[3 * x + 2] = row[x];
+                dst[3 * x] = row[x];
+                dst[3 * x + 1] = row[x];
+                dst[3 * x + 2] = row[x];
             } else if (nc == 3) {
                 memcpy(dst + 3 * x, row + 3 * x, 3);
             } else {
                 /* Pillow: CMYK;I raw mode (inverted), then cmyk2rgb */
-                int c = 255 - row[4 * x], m = 255 - row[4 * x + 1], ye = 255 - row[4 * x + 2];
+                int c = 255 - row[4 * x];
+                int m = 255 - row[4 * x + 1];
+                int ye = 255 - row[4 * x + 2];
                 int k = 255 - row[4 * x + 3];
                 int nk = 255 - k;
                 int v[3] = {c, m, ye};
                 for (int i = 0; i < 3; i++) {
                     int tmp = v[i] * nk + 128;
                     int r = nk - (((tmp >> 8) + tmp) >> 8);
-                    dst[3 * x + i] = (uint8_t) (r < 0 ? 0 : r > 255 ? 255 : r);
+                    dst[3 * x + i] = (uint8_t) clamp_int(r, 0, 255);
                 }
             }
         }
@@ -223,7 +232,8 @@ static int load_png(FILE *f, int *width, int *height, uint8_t **out) {
     png_set_interlace_handling(png);
     png_read_update_info(png, info);
 
-    int w = (int) png_get_image_width(png, info), h = (int) png_get_image_height(png, info);
+    int w = (int) png_get_image_width(png, info);
+    int h = (int) png_get_image_height(png, info);
     if (png_get_rowbytes(png, info) != (size_t) w * 3)
         png_error(png, "unexpected row size");
     pixels = xmalloc((size_t) w * h * 3);

@@ -1,3 +1,6 @@
+/* localtime_r is POSIX, not ISO C (the build uses -std=c11) */
+#define _POSIX_C_SOURCE 200809L
+
 #include "file_writer.h"
 
 #include <stdio.h>
@@ -9,7 +12,9 @@ int write_points_to_file(const Point *points, size_t n, char *path, size_t path_
     localtime_r(&now, &local);
     char stamp[32];
     strftime(stamp, sizeof stamp, "%d-%m-%Y_%H-%M-%S", &local);
-    snprintf(path, path_size, "%s%s%s", POINTS_OUTPUT_FOLDER, stamp, POINTS_OUTPUT_EXTENSION);
+    int length = snprintf(path, path_size, "%s%s%s", POINTS_OUTPUT_FOLDER, stamp, POINTS_OUTPUT_EXTENSION);
+    if (length < 0 || (size_t) length >= path_size)
+        return -1;      /* the path does not fit */
 
     FILE *f = fopen(path, "w");
     if (!f)

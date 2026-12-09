@@ -1,5 +1,6 @@
 #include "region.h"
 
+#include <assert.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +12,18 @@
 #include "rng.h"
 
 #define PAPER_CHANNEL_ADDITION 0.15    /* lightening of the colours for the paper effect */
+/* blue is lightened less, so the paper looks yellowish; same operation order as a_region.py
+ * (PAPER_CHANNEL_ADDITION * 5/6), which rounds differently from 0.15 * (5.0 / 6) */
+#define PAPER_BLUE_ADDITION (PAPER_CHANNEL_ADDITION * 5 / 6)
+
+/* multiple-shapes effect: random_number = randint(1, SHAPE_RANDOM_MAX) picks the shape
+ * (quadtree_region.py: <= 25 rectangle, <= 50 oval, <= 75 triangle, otherwise rhombus) */
+#define SHAPE_RANDOM_MAX 100
+#define SHAPE_RECTANGLE_MAX 25
+#define SHAPE_OVAL_MAX 50
+#define SHAPE_TRIANGLE_MAX 75
+
+#define REGIONS_INITIAL_CAPACITY 64     /* first allocation of a RegionVec */
 
 /* limits of the oval size for the rectangle-with-oval effect */
 #define MIN_RATIO 0.25
@@ -18,18 +31,20 @@
 
 void rv_init(RegionVec *rv) {
     rv->items = NULL;
-    rv->len = rv->cap = 0;
+    rv->len = 0;
+    rv->cap = 0;
 }
 
 void rv_push(RegionVec *rv, RegionKind kind, const Point *vertices, int n, Color color, Point generator) {
     if (rv->len == rv->cap) {
-        rv->cap = rv->cap ? rv->cap * 2 : 64;
+        rv->cap = rv->cap ? rv->cap * 2 : REGIONS_INITIAL_CAPACITY;
         rv->items = xrealloc(rv->items, rv->cap * sizeof(Region));
     }
-    Region *r = &rv->items[rv->len++];
+    Region *r = &rv->items[rv->len];
+    rv->len++;
     r->kind = kind;
     r->n = n;
-    r->vertices = xmalloc(sizeof(Point) * (size_t) (n ? n : 1));
+    r->vertices = xmalloc(sizeof(Point) * (size_t) n);
     if (n)
         memcpy(r->vertices, vertices, sizeof(Point) * (size_t) n);
     r->color = color;
@@ -44,15 +59,21 @@ void rv_free(RegionVec *rv) {
 }
 
 static int x_axis_length(const Region *r) {
-    int min_x, max_x, min_y, max_y;
-    find_rectangle_bounds(r->vertices, r->n, &min_x, &max_x, &min_y, &max_y);
-    return max_x - min_x;
+    int min_x;
+    int min_y;
+    int nx;
+    int ny;
+    find_rectangle_size(r->vertices, r->n, &min_x, &min_y, &nx, &ny);
+    return nx;
 }
 
 static int y_axis_length(const Region *r) {
-    int min_x, max_x, min_y, max_y;
-    find_rectangle_bounds(r->vertices, r->n, &min_x, &max_x, &min_y, &max_y);
-    return max_y - min_y;
+    int min_x;
+    int min_y;
+    int nx;
+    int ny;
+    find_rectangle_size(r->vertices, r->n, &min_x, &min_y, &nx, &ny);
+    return ny;
 }
 
 void region_draw_basic(const Region *r, cairo_t *cr) {
@@ -88,7 +109,8 @@ void region_draw_gradients(const Region *r, cairo_t *cr, const Image *image) {
     }
 
     /* all points of both parts - fewer points make disturbing holes in the gradients */
-    PointVec points1, points2;
+    PointVec points1;
+    PointVec points2;
     pv_init(&points1);
     pv_init(&points2);
     find_points_in_polygon(parts[0], counts[0], -1, image, &points1);
@@ -103,13 +125,15 @@ void region_draw_gradients(const Region *r, cairo_t *cr, const Image *image) {
     }
 
     /* the most common colour of each part */
-    Color start_color, end_color;
+    Color start_color;
+    Color end_color;
     find_points_most_common_colors(image, points1.data, points1.len, 1, &start_color);
     find_points_most_common_colors(image, points2.data, points2.len, 1, &end_color);
 
     /* the most distant pair of original vertices, one from each part */
     double max_distance = -INFINITY;
-    Point start = {0, 0}, end = {0, 0};
+    Point start = {0, 0};
+    Point end = {0, 0};
     bool found = false;
     for (int i = 0; i < counts[0]; i++) {
         Point v1 = parts[0][i];
@@ -143,27 +167,28 @@ void region_draw_paper(const Region *r, cairo_t *cr) {
     /* lighter colour; blue lightened less, so the picture is more yellow */
     Color c = {fmin(r->color.r + PAPER_CHANNEL_ADDITION, 1),
                fmin(r->color.g + PAPER_CHANNEL_ADDITION, 1),
-               fmin(r->color.b + PAPER_CHANNEL_ADDITION * 5 / 6, 1)};
+               fmin(r->color.b + PAPER_BLUE_ADDITION, 1)};
     draw_polygon(cr, r->vertices, r->n, c, c, 1);
 }
 
 void region_draw_multiple_shapes(const Region *r, cairo_t *cr) {
     if (r->kind != REGION_QUADTREE)
         return;
-    int random_number = rng_randint(1, 100);
+    int random_number = rng_randint(1, SHAPE_RANDOM_MAX);
 
-    if (random_number <= 25) {
+    if (random_number <= SHAPE_RECTANGLE_MAX) {
         /* rectangle */
         draw_polygon(cr, r->vertices, r->n, r->color, r->color, 1);
-    } else if (random_number <= 50) {
+    } else if (random_number <= SHAPE_OVAL_MAX) {
         /* oval */
         Point center = find_polygon_centroid(r->vertices, r->n);
         double radius_x = x_axis_length(r) / 2.0;
         double radius_y = y_axis_length(r) / 2.0;
         draw_oval(cr, center, radius_x, radius_y, r->color);
-    } else if (random_number <= 75) {
+    } else if (random_number <= SHAPE_TRIANGLE_MAX) {
         /* triangle: one of the vertices (not the first one) removed */
-        Point *v = xmalloc(sizeof(Point) * (size_t) (r->n ? r->n : 1));
+        assert(r->n >= 2);      /* otherwise there is no vertex to remove */
+        Point *v = xmalloc(sizeof(Point) * (size_t) r->n);
         memcpy(v, r->vertices, sizeof(Point) * (size_t) r->n);
         int random_index = rng_randint(1, r->n - 1);
         memmove(v + random_index, v + random_index + 1, sizeof(Point) * (size_t) (r->n - random_index - 1));
@@ -171,7 +196,7 @@ void region_draw_multiple_shapes(const Region *r, cairo_t *cr) {
         free(v);
     } else {
         /* rhombus from the centres of the sides */
-        Point *v = xmalloc(sizeof(Point) * (size_t) (r->n ? r->n : 1));
+        Point *v = xmalloc(sizeof(Point) * (size_t) r->n);
         for (int i = 0; i < r->n; i++)
             v[i] = line_center(r->vertices[i], r->vertices[(i + 1) % r->n]);
         draw_polygon(cr, v, r->n, r->color, r->color, 1);
@@ -182,13 +207,16 @@ void region_draw_multiple_shapes(const Region *r, cairo_t *cr) {
 void region_draw_rectangle_with_oval(const Region *r, cairo_t *cr, const Image *image) {
     if (r->kind != REGION_QUADTREE)
         return;
-    int min_x, max_x, min_y, max_y;
-    find_rectangle_bounds(r->vertices, r->n, &min_x, &max_x, &min_y, &max_y);
+    int min_x;
+    int min_y;
+    int nx;
+    int ny;
+    find_rectangle_size(r->vertices, r->n, &min_x, &min_y, &nx, &ny);
     /* all integer points of the rectangle, x in the outer loop */
     PointVec pts;
     pv_init(&pts);
-    for (int x = min_x; x < max_x; x++)
-        for (int y = min_y; y < max_y; y++) {
+    for (int x = min_x; x < min_x + nx; x++)
+        for (int y = min_y; y < min_y + ny; y++) {
             Point p = {x, y};
             pv_push(&pts, p);
         }

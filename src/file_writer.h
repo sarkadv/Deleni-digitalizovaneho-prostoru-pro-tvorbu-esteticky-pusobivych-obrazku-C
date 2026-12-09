@@ -10,7 +10,8 @@
 #define POINTS_OUTPUT_EXTENSION ".txt"
 
 /* Writes the points to points_output/DD-MM-YYYY_HH-MM-SS.txt (relative to the current directory) and stores
- * that path in `path` (at least 64 bytes). Returns 0 on success, -1 if the file cannot be written. */
+ * that path in `path` (path_size bytes; 64 are enough). Returns 0 on success, -1 if the path does not fit
+ * or the file cannot be written. */
 int write_points_to_file(const Point *points, size_t n, char *path, size_t path_size);
 
 #endif

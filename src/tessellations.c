@@ -11,13 +11,13 @@
 /* ==== Voronoi diagram ======================================================================================== */
 
 static void voronoi_tessellation(const Point *points, int n, const Image *image, RegionVec *out) {
-    int w = image->width, h = image->height;
+    int w = image->width;
+    int h = image->height;
     /* far points, so no non-convex regions are made inside the image */
-    int L = (w > h ? w : h) * 4;
     Point *pts = xmalloc(sizeof(Point) * (size_t) (n + 4));
-    memcpy(pts, points, sizeof(Point) * (size_t) n);
-    Point far[4] = {{-L, -L}, {L, -L}, {L, L}, {-L, L}};
-    memcpy(pts + n, far, sizeof far);
+    if (n > 0)
+        memcpy(pts, points, sizeof(Point) * (size_t) n);
+    voronoi_far_points(w, h, pts + n);
     int total = n + 4;
 
     /* image bounds */
@@ -25,7 +25,8 @@ static void voronoi_tessellation(const Point *points, int n, const Image *image,
 
     Voronoi vd;
     voronoi_build(pts, total, &vd);
-    DPointVec vertices, cropped;
+    DPointVec vertices;
+    DPointVec cropped;
     dpv_init(&vertices);
     dpv_init(&cropped);
     PointVec region;
@@ -88,10 +89,12 @@ static Color delaunay_base_color(const Image *image, const Point *t, bool fast) 
 }
 
 static void delaunay_tessellation(const Point *points, int n, const Image *image, bool fast, RegionVec *out) {
-    int w = image->width, h = image->height;
+    int w = image->width;
+    int h = image->height;
     /* image corners, so the triangles cover the whole picture */
     Point *pts = xmalloc(sizeof(Point) * (size_t) (n + 4));
-    memcpy(pts, points, sizeof(Point) * (size_t) n);
+    if (n > 0)
+        memcpy(pts, points, sizeof(Point) * (size_t) n);
     Point bounds[4] = {{0, 0}, {w - 1, h - 1}, {0, h - 1}, {w - 1, 0}};
     memcpy(pts + n, bounds, sizeof bounds);
 
@@ -110,6 +113,7 @@ static void delaunay_tessellation(const Point *points, int n, const Image *image
 
 #define QUADTREE_MAX_STANDARD_DEVIATION 0.12
 #define QUADTREE_MIN_AREA_DIVISOR 10000
+#define QUADTREE_STACK_INITIAL_CAPACITY 64     /* rectangles waiting to be checked */
 
 typedef struct {
     Point v[4];    /* NW, NE, SE, SW */
@@ -121,13 +125,19 @@ static void quadtree_tessellation(const Point *points, int n, const Image *image
     double min_area = (double) image->width * image->height / QUADTREE_MIN_AREA_DIVISOR;
     Point none = {0, 0};
 
-    size_t cap = 64, len = 0;
+    size_t cap = QUADTREE_STACK_INITIAL_CAPACITY;
+    size_t len = 0;
     Rect *stack = xmalloc(sizeof(Rect) * cap);
-    memcpy(stack[len++].v, points, sizeof(Point) * 4);     /* the whole image */
+    memcpy(stack[len].v, points, sizeof(Point) * 4);     /* the whole image */
+    len++;
 
     while (len > 0) {
-        Rect r = stack[--len];
-        Point nw = r.v[0], ne = r.v[1], se = r.v[2], sw = r.v[3];
+        len--;
+        Rect r = stack[len];
+        Point nw = r.v[0];
+        Point ne = r.v[1];
+        Point se = r.v[2];
+        Point sw = r.v[3];
 
         Color average = get_rectangle_average_color(r.v, 4, image);
 
@@ -155,8 +165,10 @@ static void quadtree_tessellation(const Point *points, int n, const Image *image
             cap *= 2;
             stack = xrealloc(stack, sizeof(Rect) * cap);
         }
-        for (int k = 0; k < 4; k++)
-            stack[len++] = children[k];
+        for (int k = 0; k < 4; k++) {
+            stack[len] = children[k];
+            len++;
+        }
     }
     free(stack);
 }

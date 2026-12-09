@@ -43,13 +43,14 @@ static int create_option_menu(Tcl_Interp *interp, const char *parent, char *path
     char menu[160];
     snprintf(menu, sizeof menu, "%s.menu", path);
 
-    if (gui_call(interp, W("menubutton"), W(path), W("-borderwidth"), WI(2), W("-textvariable"), W(var),
-                 W("-indicatoron"), WI(1), W("-relief"), W("raised"), W("-anchor"), W("c"),
-                 W("-highlightthickness"), WI(2), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("menubutton"), GUI_STR(path), GUI_STR("-borderwidth"), GUI_INT(2),
+                 GUI_STR("-textvariable"), GUI_STR(var), GUI_STR("-indicatoron"), GUI_INT(1), GUI_STR("-relief"),
+                 GUI_STR("raised"), GUI_STR("-anchor"), GUI_STR("c"), GUI_STR("-highlightthickness"), GUI_INT(2),
+                 NULL) != TCL_OK)
         return TCL_ERROR;
-    if (gui_call(interp, W("menu"), W(menu), W("-tearoff"), WI(0), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("menu"), GUI_STR(menu), GUI_STR("-tearoff"), GUI_INT(0), NULL) != TCL_OK)
         return TCL_ERROR;
-    if (gui_call(interp, W(path), W("configure"), W("-menu"), W(menu), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR(path), GUI_STR("configure"), GUI_STR("-menu"), GUI_STR(menu), NULL) != TCL_OK)
         return TCL_ERROR;
 
     int count = items ? 0 : st_enum_count(kind);
@@ -59,20 +60,22 @@ static int create_option_menu(Tcl_Interp *interp, const char *parent, char *path
     for (int i = 0; i < count; i++) {
         int index = items ? gui_enum_by_name(kind, items[i]) : i;
         const char *label = st_enum_label(kind, index);
-        Tcl_Obj *command = gui_list(W("::stylize::menu_choose"), W(var), W(label), W(callback), NULL);
-        if (gui_call(interp, W(menu), W("add"), W("command"), W("-label"), W(label), W("-command"), command,
-                     NULL) != TCL_OK)
+        Tcl_Obj *command = gui_list(GUI_STR("::stylize::menu_choose"), GUI_STR(var), GUI_STR(label), GUI_STR(callback),
+                                    NULL);
+        if (gui_call(interp, GUI_STR(menu), GUI_STR("add"), GUI_STR("command"), GUI_STR("-label"), GUI_STR(label),
+                     GUI_STR("-command"), command, NULL) != TCL_OK)
             return TCL_ERROR;
     }
     return TCL_OK;
 }
 
 static int pack_menu(Tcl_Interp *interp, const char *path) {
-    return gui_call(interp, W("pack"), W(path), W("-pady"), WI(10), W("-fill"), W("x"), W("-expand"), WI(1), NULL);
+    return gui_call(interp, GUI_STR("pack"), GUI_STR(path), GUI_STR("-pady"), GUI_INT(10), GUI_STR("-fill"),
+                    GUI_STR("x"), GUI_STR("-expand"), GUI_INT(1), NULL);
 }
 
 static int pack_forget(Tcl_Interp *interp, const char *path) {
-    return gui_call(interp, W("pack"), W("forget"), W(path), NULL);
+    return gui_call(interp, GUI_STR("pack"), GUI_STR("forget"), GUI_STR(path), NULL);
 }
 
 int options_frame_create(OptionsFrame *f, Controller *controller, const char *parent) {
@@ -81,32 +84,36 @@ int options_frame_create(OptionsFrame *f, Controller *controller, const char *pa
     f->controller = controller;
     gui_unique_name(name, sizeof name, "optionsframe");
     snprintf(f->path, sizeof f->path, "%s.%s", parent, name);
-    if (gui_call(interp, W("frame"), W(f->path), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("frame"), GUI_STR(f->path), NULL) != TCL_OK)
         return TCL_ERROR;
 
     /* logo */
     gui_unique_name(f->logo, sizeof f->logo, "stylize_logo");
-    if (gui_call(interp, W("image"), W("create"), W("photo"), W(f->logo), W("-file"), W("logo.png"), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("image"), GUI_STR("create"), GUI_STR("photo"), GUI_STR(f->logo), GUI_STR("-file"),
+                 GUI_STR("logo.png"), NULL) != TCL_OK)
         return TCL_ERROR;
     char logo_label[128];
     snprintf(logo_label, sizeof logo_label, "%s.logo", f->path);
-    if (gui_call(interp, W("label"), W(logo_label), W("-padx"), WI(15), W("-pady"), WI(15), W("-image"), W(f->logo),
-                 NULL) != TCL_OK
-        || gui_call(interp, W("pack"), W(logo_label), W("-pady"), WI(10), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("label"), GUI_STR(logo_label), GUI_STR("-padx"), GUI_INT(15), GUI_STR("-pady"),
+                 GUI_INT(15), GUI_STR("-image"), GUI_STR(f->logo), NULL) != TCL_OK
+        || gui_call(interp, GUI_STR("pack"), GUI_STR(logo_label), GUI_STR("-pady"), GUI_INT(10), NULL) != TCL_OK)
         return TCL_ERROR;
 
     /* choosing the picture */
     char file_button[128];
     snprintf(file_button, sizeof file_button, "%s.file_button", f->path);
-    if (gui_call(interp, W("button"), W(file_button), W("-text"), W("Vybrat obrázek"), W("-command"),
-                 W("::stylize::pick_file"), NULL) != TCL_OK
-        || gui_call(interp, W("pack"), W(file_button), W("-pady"), gui_list(WI(10), WI(0), NULL), W("-fill"), W("x"),
-                    W("-expand"), WI(1), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("button"), GUI_STR(file_button), GUI_STR("-text"), GUI_STR("Vybrat obrázek"),
+                 GUI_STR("-command"), GUI_STR("::stylize::pick_file"), NULL) != TCL_OK
+        || gui_call(interp, GUI_STR("pack"), GUI_STR(file_button), GUI_STR("-pady"),
+                    gui_list(GUI_INT(10), GUI_INT(0), NULL), GUI_STR("-fill"), GUI_STR("x"), GUI_STR("-expand"),
+                    GUI_INT(1), NULL) != TCL_OK)
         return TCL_ERROR;
 
     snprintf(f->file_label, sizeof f->file_label, "%s.file_label", f->path);
-    if (gui_call(interp, W("label"), W(f->file_label), W("-text"), W(NO_FILE_LABEL), NULL) != TCL_OK
-        || gui_call(interp, W("pack"), W(f->file_label), W("-pady"), gui_list(WI(0), WI(10), NULL), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("label"), GUI_STR(f->file_label), GUI_STR("-text"), GUI_STR(NO_FILE_LABEL),
+                 NULL) != TCL_OK
+        || gui_call(interp, GUI_STR("pack"), GUI_STR(f->file_label), GUI_STR("-pady"),
+                    gui_list(GUI_INT(0), GUI_INT(10), NULL), NULL) != TCL_OK)
         return TCL_ERROR;
 
     /* writing the points to a file */
@@ -114,10 +121,11 @@ int options_frame_create(OptionsFrame *f, Controller *controller, const char *pa
         return TCL_ERROR;
     char points_button[128];
     snprintf(points_button, sizeof points_button, "%s.points_output", f->path);
-    if (gui_call(interp, W("checkbutton"), W(points_button), W("-text"), W("Zapsat vygenerované body do souboru"),
-                 W("-variable"), W(f->points_output_var), W("-onvalue"), WI(1), W("-offvalue"), WI(0),
-                 W("-command"), W("::stylize::points_output_changed"), NULL) != TCL_OK
-        || gui_call(interp, W("pack"), W(points_button), W("-pady"), WI(10), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("checkbutton"), GUI_STR(points_button), GUI_STR("-text"),
+                 GUI_STR("Zapsat vygenerované body do souboru"), GUI_STR("-variable"), GUI_STR(f->points_output_var),
+                 GUI_STR("-onvalue"), GUI_INT(1), GUI_STR("-offvalue"), GUI_INT(0), GUI_STR("-command"),
+                 GUI_STR("::stylize::points_output_changed"), NULL) != TCL_OK
+        || gui_call(interp, GUI_STR("pack"), GUI_STR(points_button), GUI_STR("-pady"), GUI_INT(10), NULL) != TCL_OK)
         return TCL_ERROR;
 
     /* tessellation menu */
@@ -138,16 +146,16 @@ int options_frame_create(OptionsFrame *f, Controller *controller, const char *pa
         return TCL_ERROR;
 
     snprintf(f->continue_button, sizeof f->continue_button, "%s.continue_button", f->path);
-    return gui_call(interp, W("button"), W(f->continue_button), W("-text"), W("> Generovat"), W("-command"),
-                    W("::stylize::generate"), NULL);
+    return gui_call(interp, GUI_STR("button"), GUI_STR(f->continue_button), GUI_STR("-text"), GUI_STR("> Generovat"),
+                    GUI_STR("-command"), GUI_STR("::stylize::generate"), NULL);
 }
 
 /* Shows the dialog for choosing the input picture. */
 static int pick_file(Controller *c) {
-    Tcl_Obj *filetypes = gui_list(gui_list(W("image files"), W("*.jpg"), NULL),
-                                  gui_list(W("image files"), W("*.jpeg"), NULL), NULL);
-    if (gui_call(c->interp, W("tk_getOpenFile"), W("-title"), W("Vybrat obrázek"), W("-initialdir"),
-                 W(IMG_INPUT_FOLDER), W("-filetypes"), filetypes, NULL) != TCL_OK)
+    Tcl_Obj *filetypes = gui_list(gui_list(GUI_STR("image files"), GUI_STR("*.jpg"), NULL),
+                                  gui_list(GUI_STR("image files"), GUI_STR("*.jpeg"), NULL), NULL);
+    if (gui_call(c->interp, GUI_STR("tk_getOpenFile"), GUI_STR("-title"), GUI_STR("Vybrat obrázek"),
+                 GUI_STR("-initialdir"), GUI_STR(IMG_INPUT_FOLDER), GUI_STR("-filetypes"), filetypes, NULL) != TCL_OK)
         return TCL_ERROR;
 
     Tcl_Obj *result = Tcl_GetObjResult(c->interp);
@@ -164,12 +172,13 @@ static int pick_file(Controller *c) {
 int options_frame_configure_file_label(OptionsFrame *f, const char *filepath) {
     Tcl_Interp *interp = f->controller->interp;
     if (filepath[0] == '\0')
-        return gui_call(interp, W(f->file_label), W("configure"), W("-text"), W(NO_FILE_LABEL), NULL);
+        return gui_call(interp, GUI_STR(f->file_label), GUI_STR("configure"), GUI_STR("-text"), GUI_STR(NO_FILE_LABEL),
+                        NULL);
 
     /* os.path.basename, shortened to MAX_GUI_FILENAME_LENGTH characters (not bytes) */
     const char *slash = strrchr(filepath, '/');
     const char *base = slash ? slash + 1 : filepath;
-    Tcl_Obj *label = W(FILE_LABEL_PREFIX);
+    Tcl_Obj *label = GUI_STR(FILE_LABEL_PREFIX);
     int length = Tcl_NumUtfChars(base, -1);
     if (length > MAX_GUI_FILENAME_LENGTH) {
         const char *end = Tcl_UtfAtIndex(base, MAX_GUI_FILENAME_LENGTH);
@@ -178,7 +187,7 @@ int options_frame_configure_file_label(OptionsFrame *f, const char *filepath) {
     } else {
         Tcl_AppendToObj(label, base, -1);
     }
-    return gui_call(interp, W(f->file_label), W("configure"), W("-text"), label, NULL);
+    return gui_call(interp, GUI_STR(f->file_label), GUI_STR("configure"), GUI_STR("-text"), label, NULL);
 }
 
 int options_frame_show_distribution_menu(OptionsFrame *f, int tessellation) {

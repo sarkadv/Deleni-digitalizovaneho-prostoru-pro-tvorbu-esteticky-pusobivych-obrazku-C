@@ -10,46 +10,52 @@
 
 /* Puts the frame in front of the other one in the shared grid cell (Controller.__show_frame). */
 static int show_frame(Controller *c, const char *frame) {
-    return gui_call(c->interp, W("raise"), W(frame), NULL);
+    return gui_call(c->interp, GUI_STR("raise"), GUI_STR(frame), NULL);
 }
 
 static int update(Controller *c) {
-    return gui_call(c->interp, W("update"), NULL);
+    return gui_call(c->interp, GUI_STR("update"), NULL);
 }
 
 /* Builds the main window with nothing chosen (Controller.__init__). */
 static int build_window(Controller *c) {
     Tcl_Interp *interp = c->interp;
-    if (gui_call(interp, W("wm"), W("title"), W("."), W(WINDOW_TITLE), NULL) != TCL_OK
-        || gui_call(interp, W("wm"), W("geometry"), W("."), Tcl_ObjPrintf("%dx%d", WINDOW_WIDTH, WINDOW_HEIGHT),
-                    NULL) != TCL_OK
-        || gui_call(interp, W("wm"), W("minsize"), W("."), WI(WINDOW_WIDTH), WI(WINDOW_HEIGHT), NULL) != TCL_OK
-        || gui_call(interp, W("wm"), W("maxsize"), W("."), WI(WINDOW_WIDTH), WI(WINDOW_HEIGHT), NULL) != TCL_OK
-        || gui_call(interp, W("focus"), W("-force"), W("."), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("wm"), GUI_STR("title"), GUI_STR("."), GUI_STR(WINDOW_TITLE), NULL) != TCL_OK
+        || gui_call(interp, GUI_STR("wm"), GUI_STR("geometry"), GUI_STR("."),
+                    Tcl_ObjPrintf("%dx%d", WINDOW_WIDTH, WINDOW_HEIGHT), NULL) != TCL_OK
+        || gui_call(interp, GUI_STR("wm"), GUI_STR("minsize"), GUI_STR("."), GUI_INT(WINDOW_WIDTH),
+                    GUI_INT(WINDOW_HEIGHT), NULL) != TCL_OK
+        || gui_call(interp, GUI_STR("wm"), GUI_STR("maxsize"), GUI_STR("."), GUI_INT(WINDOW_WIDTH),
+                    GUI_INT(WINDOW_HEIGHT), NULL) != TCL_OK
+        || gui_call(interp, GUI_STR("focus"), GUI_STR("-force"), GUI_STR("."), NULL) != TCL_OK)
         return TCL_ERROR;
 
     c->image = NULL;
-    c->image_width = c->image_height = 0;
+    c->image_width = 0;
+    c->image_height = 0;
     c->points_output = 0;
-    c->tessellation = c->distribution = c->effect = -1;
+    c->tessellation = -1;
+    c->distribution = -1;
+    c->effect = -1;
     c->generated_image = NULL;
-    c->generated_width = c->generated_height = 0;
+    c->generated_width = 0;
+    c->generated_height = 0;
 
     char name[32];
     gui_unique_name(name, sizeof name, "frame");
     snprintf(c->container, sizeof c->container, ".%s", name);
-    if (gui_call(interp, W("frame"), W(c->container), NULL) != TCL_OK
-        || gui_call(interp, W("pack"), W(c->container), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("frame"), GUI_STR(c->container), NULL) != TCL_OK
+        || gui_call(interp, GUI_STR("pack"), GUI_STR(c->container), NULL) != TCL_OK)
         return TCL_ERROR;
 
     /* both frames in the same grid cell; the raised one is shown */
     if (options_frame_create(&c->options_frame, c, c->container) != TCL_OK
-        || gui_call(interp, W("grid"), W(c->options_frame.path), W("-row"), WI(0), W("-column"), WI(0), W("-sticky"),
-                    W("nsew"), NULL) != TCL_OK)
+        || gui_call(interp, GUI_STR("grid"), GUI_STR(c->options_frame.path), GUI_STR("-row"), GUI_INT(0),
+                    GUI_STR("-column"), GUI_INT(0), GUI_STR("-sticky"), GUI_STR("nsew"), NULL) != TCL_OK)
         return TCL_ERROR;
     if (generating_frame_create(&c->generating_frame, c, c->container) != TCL_OK
-        || gui_call(interp, W("grid"), W(c->generating_frame.path), W("-row"), WI(0), W("-column"), WI(0),
-                    W("-sticky"), W("nsew"), NULL) != TCL_OK)
+        || gui_call(interp, GUI_STR("grid"), GUI_STR(c->generating_frame.path), GUI_STR("-row"), GUI_INT(0),
+                    GUI_STR("-column"), GUI_INT(0), GUI_STR("-sticky"), GUI_STR("nsew"), NULL) != TCL_OK)
         return TCL_ERROR;
 
     /* the frame for choosing the parameters is shown first */
@@ -79,9 +85,16 @@ void controller_free(Controller *c) {
     free_images(c);
 }
 
+/* Fails the current Tcl command with the message (like an exception in a tkinter callback). */
+static int fail(Controller *c, const char *message) {
+    Tcl_SetObjResult(c->interp, Tcl_NewStringObj(message, -1));
+    return TCL_ERROR;
+}
+
 int controller_set_image_file(Controller *c, const char *filepath) {
     Tcl_DString native;
-    int width, height;
+    int width;
+    int height;
     uint8_t *rgb = NULL;
     int rc = st_load_image(gui_native_path(filepath, &native), &width, &height, &rgb);
     Tcl_DStringFree(&native);
@@ -92,8 +105,7 @@ int controller_set_image_file(Controller *c, const char *filepath) {
         c->image = malloc((size_t) width * (size_t) height * 3);
         if (c->image == NULL) {
             st_free(rgb);
-            Tcl_SetObjResult(c->interp, Tcl_NewStringObj("out of memory", -1));
-            return TCL_ERROR;
+            return fail(c, "Nedostatek paměti.");
         }
         memcpy(c->image, rgb, (size_t) width * (size_t) height * 3);
         st_free(rgb);
@@ -162,16 +174,23 @@ int controller_generate(Controller *c) {
     if (show_frame(c, c->generating_frame.path) != TCL_OK || update(c) != TCL_OK)    /* draw the new frame */
         return TCL_ERROR;
 
-    int w = c->image_width, h = c->image_height;
+    int w = c->image_width;
+    int h = c->image_height;
     int *points = NULL;
     int n = st_generate_points(c->image, w, h, c->distribution, 1, w, 1, h, &points);
+    if (n < 0)
+        return fail(c, "Nepodařilo se vygenerovat body.");
 
     int rc;
     if (c->points_output) {
         char path[256];
-        if (st_write_points_to_file(points, n, path, (int) sizeof path) != 0) {
+        if (st_write_points_to_file(points, n, path, (int) sizeof path) != ST_OK) {
             st_free(points);
-            Tcl_SetObjResult(interp, Tcl_ObjPrintf("cannot write the points to the file %s", path));
+            Tcl_DString utf;
+            Tcl_ExternalToUtfDString(NULL, path, -1, &utf);
+            Tcl_SetObjResult(interp, Tcl_ObjPrintf("Nepodařilo se zapsat body do souboru %s.",
+                                                   Tcl_DStringValue(&utf)));
+            Tcl_DStringFree(&utf);
             return TCL_ERROR;
         }
         Tcl_DString utf;
@@ -188,16 +207,21 @@ int controller_generate(Controller *c) {
 
     st_regions *regions = st_generate_regions(points, n, c->image, w, h, c->tessellation);
     st_free(points);
+    if (regions == NULL)
+        return fail(c, "Nepodařilo se rozdělit obrázek na oblasti.");
 
     uint8_t *rgba = malloc((size_t) w * (size_t) h * 4);
     if (rgba == NULL) {
         st_regions_free(regions);
-        Tcl_SetObjResult(interp, Tcl_NewStringObj("out of memory", -1));
-        return TCL_ERROR;
+        return fail(c, "Nedostatek paměti.");
     }
-    st_create_image(c->image, w, h, regions->count, regions->kinds, regions->vertex_counts, regions->vertices,
-                    regions->colors, regions->generators, c->effect, rgba);
+    int drawn = st_create_image(c->image, w, h, regions->count, regions->kinds, regions->vertex_counts,
+                                regions->vertices, regions->colors, regions->generators, c->effect, rgba);
     st_regions_free(regions);
+    if (drawn != ST_OK) {
+        free(rgba);
+        return fail(c, "Obrázek se nepodařilo vykreslit (je příliš velký).");
+    }
 
     free(c->generated_image);
     c->generated_image = rgba;
@@ -217,7 +241,7 @@ int controller_generate(Controller *c) {
  * fresh window with nothing chosen. */
 int controller_reset(Controller *c) {
     Tcl_Interp *interp = c->interp;
-    if (gui_call(interp, W("destroy"), W(c->container), NULL) != TCL_OK)
+    if (gui_call(interp, GUI_STR("destroy"), GUI_STR(c->container), NULL) != TCL_OK)
         return TCL_ERROR;
     if (Tcl_EvalEx(interp,
                    "foreach image [image names] {if {[string match stylize_* $image]} {image delete $image}}",

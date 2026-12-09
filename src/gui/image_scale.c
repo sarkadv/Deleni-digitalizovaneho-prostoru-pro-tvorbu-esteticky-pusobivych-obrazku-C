@@ -7,11 +7,13 @@
 /* Pillow (libImaging/Resample.c): fixed-point precision of the weights for 8-bit images */
 #define PRECISION_BITS (32 - 8 - 2)
 #define LANCZOS_SUPPORT 3.0
+/* M_PI of Pillow's Resample.c (M_PI itself is not ISO C; the GUI does not include the library's common.h) */
+#define PI 3.14159265358979323846
 
 static double sinc(double x) {
     if (x == 0.0)
         return 1.0;
-    x *= M_PI;
+    x *= PI;
     return sin(x) / x;
 }
 
@@ -30,7 +32,10 @@ typedef struct {
     int *weights;
 } Coeffs;
 
+/* Returns 0, or -1 for sizes below 1 or if out of memory. */
 static int precompute(int in_size, int out_size, Coeffs *c) {
+    if (in_size < 1 || out_size < 1)
+        return -1;
     double scale = (double) in_size / out_size;
     double filterscale = scale < 1.0 ? 1.0 : scale;
     double support = LANCZOS_SUPPORT * filterscale;
@@ -95,7 +100,8 @@ static void pass(const uint8_t *in, int in_w, uint8_t *out, int out_w, int out_h
     for (int y = 0; y < out_h; y++) {
         for (int x = 0; x < out_w; x++) {
             int i = horizontal ? x : y;
-            int first = c->bounds[2 * i], n = c->bounds[2 * i + 1];
+            int first = c->bounds[2 * i];
+            int n = c->bounds[2 * i + 1];
             const int *k = c->weights + (size_t) i * (size_t) c->ksize;
             for (int ch = 0; ch < 4; ch++) {
                 int64_t acc = 1 << (PRECISION_BITS - 1);
@@ -121,7 +127,8 @@ uint8_t *scale_rgba_lanczos(const uint8_t *in, int in_w, int in_h, int out_w, in
     uint8_t *premul = malloc(in_px * 4);
     uint8_t *tmp = malloc((size_t) out_w * (size_t) in_h * 4);
     uint8_t *out = malloc((size_t) out_w * (size_t) out_h * 4);
-    Coeffs cx = {0}, cy = {0};
+    Coeffs cx = {0};
+    Coeffs cy = {0};
     if (!premul || !tmp || !out || precompute(in_w, out_w, &cx) != 0) {
         free(premul);
         free(tmp);

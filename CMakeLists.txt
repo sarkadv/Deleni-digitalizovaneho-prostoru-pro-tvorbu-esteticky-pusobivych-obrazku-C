@@ -3,6 +3,8 @@ project(stylize C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
+# plain ISO C11 (-std=c11), no GNU extensions; POSIX functions are requested per file with _POSIX_C_SOURCE
+set(CMAKE_C_EXTENSIONS OFF)
 if (NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif ()

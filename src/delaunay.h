@@ -21,12 +21,21 @@ enum {
 
 typedef struct {
     int n;               /* number of input points */
-    int8_t *status;      /* per point, VORONOI_* */
-    int *start, *count;  /* bounded region of point i: vertices[start[i] .. start[i] + count[i]) */
-    DPoint *vertices;    /* region vertices (circumcentres of the Delaunay triangles), counter-clockwise */
+    int8_t *status;      /* owned; per point, VORONOI_* */
+    int *start, *count;  /* owned; bounded region of point i: vertices[start[i] .. start[i] + count[i]) */
+    DPoint *vertices;    /* owned; region vertices (circumcentres of the Delaunay triangles), counter-clockwise */
 } Voronoi;
 
+/* Voronoi diagram of the n points (scipy.spatial.Voronoi). Fills *vd, which owns all its arrays afterwards:
+ * release them with voronoi_free. */
 void voronoi_build(const Point *points, int n, Voronoi *vd);
+
+/* Releases the arrays of a diagram made by voronoi_build and clears *vd. */
 void voronoi_free(Voronoi *vd);
+
+/* The four far points the Python program adds before building a Voronoi diagram, so that no region inside
+ * the image is unbounded: (+-d, +-d) with d = 4 * the longer image side, in the order (-d, -d), (d, -d),
+ * (d, d), (-d, d) (voronoi_tessellation.py, error_distribution.py). */
+void voronoi_far_points(int width, int height, Point far[4]);
 
 #endif

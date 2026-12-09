@@ -33,8 +33,11 @@ Tcl_Obj *gui_list(Tcl_Obj *word, ...) {
 }
 
 void gui_unique_name(char *buf, size_t size, const char *prefix) {
+    /* Global on purpose: Tk names live in one interpreter for the whole run, like tkinter's automatic
+     * widget names. Only this function uses the counter. */
     static unsigned long counter = 0;
-    snprintf(buf, size, "%s%lu", prefix, ++counter);
+    counter++;
+    snprintf(buf, size, "%s%lu", prefix, counter);
 }
 
 int gui_enum_by_name(int kind, const char *name) {
@@ -57,6 +60,6 @@ const char *gui_native_path(const char *path, Tcl_DString *ds) {
 
 int gui_message(Tcl_Interp *interp, const char *icon, const char *title, const char *message) {
     /* same options and order as tkinter.messagebox (_show): -icon, -type, -title, -message */
-    return gui_call(interp, W("tk_messageBox"), W("-icon"), W(icon), W("-type"), W("ok"), W("-title"), W(title),
-                    W("-message"), W(message), NULL);
+    return gui_call(interp, GUI_STR("tk_messageBox"), GUI_STR("-icon"), GUI_STR(icon), GUI_STR("-type"), GUI_STR("ok"),
+                    GUI_STR("-title"), GUI_STR(title), GUI_STR("-message"), GUI_STR(message), NULL);
 }

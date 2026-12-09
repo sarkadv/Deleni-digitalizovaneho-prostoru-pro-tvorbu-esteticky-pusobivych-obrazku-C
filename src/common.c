@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define VEC_INITIAL_CAPACITY 16      /* first allocation of a PointVec / DPointVec */
+#define SET_MIN_CAPACITY 16          /* smallest hash table of a PointSet (a power of two) */
+
 void *xmalloc(size_t size) {
     void *p = malloc(size ? size : 1);
     if (!p) {
@@ -34,7 +37,8 @@ void *xrealloc(void *ptr, size_t size) {
 
 void pv_init(PointVec *v) {
     v->data = NULL;
-    v->len = v->cap = 0;
+    v->len = 0;
+    v->cap = 0;
 }
 
 void pv_free(PointVec *v) {
@@ -51,8 +55,9 @@ void pv_reserve(PointVec *v, size_t cap) {
 
 void pv_push(PointVec *v, Point p) {
     if (v->len == v->cap)
-        pv_reserve(v, v->cap ? v->cap * 2 : 16);
-    v->data[v->len++] = p;
+        pv_reserve(v, v->cap ? v->cap * 2 : VEC_INITIAL_CAPACITY);
+    v->data[v->len] = p;
+    v->len++;
 }
 
 void pv_append(PointVec *v, const Point *pts, size_t n) {
@@ -64,7 +69,8 @@ void pv_append(PointVec *v, const Point *pts, size_t n) {
 
 void dpv_init(DPointVec *v) {
     v->data = NULL;
-    v->len = v->cap = 0;
+    v->len = 0;
+    v->cap = 0;
 }
 
 void dpv_free(DPointVec *v) {
@@ -74,10 +80,11 @@ void dpv_free(DPointVec *v) {
 
 void dpv_push(DPointVec *v, DPoint p) {
     if (v->len == v->cap) {
-        v->cap = v->cap ? v->cap * 2 : 16;
+        v->cap = v->cap ? v->cap * 2 : VEC_INITIAL_CAPACITY;
         v->data = xrealloc(v->data, v->cap * sizeof(DPoint));
     }
-    v->data[v->len++] = p;
+    v->data[v->len] = p;
+    v->len++;
 }
 
 int py_round(double v) {
@@ -101,7 +108,7 @@ static size_t hash64(uint64_t k) {
 }
 
 void ps_init(PointSet *s, size_t expected) {
-    size_t cap = 16;
+    size_t cap = SET_MIN_CAPACITY;
     while (cap < expected * 2)
         cap *= 2;
     s->cap = cap;
@@ -115,7 +122,8 @@ void ps_free(PointSet *s) {
     free(s->used);
     s->keys = NULL;
     s->used = NULL;
-    s->cap = s->len = 0;
+    s->cap = 0;
+    s->len = 0;
 }
 
 static bool ps_insert_key(uint64_t *keys, uint8_t *used, size_t cap, uint64_t key) {
@@ -167,8 +175,10 @@ void pv_unique(PointVec *v) {
     ps_init(&seen, v->len);
     size_t out = 0;
     for (size_t i = 0; i < v->len; i++)
-        if (ps_add(&seen, v->data[i]))
-            v->data[out++] = v->data[i];
+        if (ps_add(&seen, v->data[i])) {
+            v->data[out] = v->data[i];
+            out++;
+        }
     v->len = out;
     ps_free(&seen);
 }
