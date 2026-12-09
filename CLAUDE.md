@@ -8,8 +8,8 @@ give the same results as the Python one and pass the same test suite. Each `src/
 
 ## Build
 
-`cmake` is not on PATH. Use CLion's bundled one:
-`/Applications/CLion.app/Contents/bin/cmake/mac/aarch64/bin/cmake -S . -B build && .../cmake --build build`
+`cmake -S . -B build && cmake --build build`. If `cmake` is not on PATH, use the one bundled with CLion
+(on macOS: `/Applications/CLion.app/Contents/bin/cmake/mac/aarch64/bin/cmake`).
 → `build/libstylize.dylib` (all logic, flat `st_*` API in `include/stylize.h`) and `build/stylize` (Tcl/Tk 8.6 GUI).
 Needs Homebrew `tcl-tk@8`, not Tk 9.
 
@@ -20,6 +20,8 @@ The tests are pytest (Python 3.11) and load the C library through ctypes. There 
 .venv/bin/pytest --backend=c --c-lib=$PWD/build/libstylize.dylib --c-app=$PWD/build/stylize
 .venv/bin/pytest --backend=c --c-lib=$PWD/build/libstylize.dylib -m "not ui"   # logic only, no GUI windows
 ```
+- A hook (`.claude/settings.json` → `.claude/hooks/build-and-test.sh`) rebuilds and runs the logic tests after
+  every edit to `src/` or `include/`. A failure blocks the edit with the build or test output. Fix it; don't work around the hook.
 - Pass path options as `--opt=value`. With a space, pytest reads the value as a test path.
 - `tests/` is copied verbatim from the Python repo and must stay identical (`diff -r -x __pycache__ <python>/tests tests`).
   Do not edit tests here. Change them in the Python repo and copy them over.
